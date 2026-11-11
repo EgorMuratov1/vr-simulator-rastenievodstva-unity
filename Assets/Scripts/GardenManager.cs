@@ -1,10 +1,15 @@
 using UnityEngine;
 
-/// <summary>Счётчик урожая и общий менеджер симулятора.</summary>
+/// <summary>Кошелёк (монеты и кристаллы), счёт урожая и общий менеджер симулятора.</summary>
 public class GardenManager : MonoBehaviour
 {
     public static GardenManager Instance { get; private set; }
 
+    [Tooltip("Монеты в новой игре")]
+    public int StartCoins = 30;
+
+    public int Coins { get; private set; }
+    public int Crystals { get; private set; }
     public int Harvested { get; private set; }
 
     [Tooltip("Текст на информационном щите (TextMesh)")]
@@ -13,6 +18,7 @@ public class GardenManager : MonoBehaviour
     void Awake()
     {
         Instance = this;
+        Coins = StartCoins;
         UpdateDisplay();
     }
 
@@ -21,9 +27,49 @@ public class GardenManager : MonoBehaviour
         if (Instance == this) Instance = null;
     }
 
-    public void AddHarvest()
+    /// <summary>Продажа урожая: монеты за плоды и счётчик плодов.</summary>
+    public void Sell(int coins, int fruits)
     {
-        Harvested++;
+        Coins += coins;
+        Harvested += fruits;
+        UpdateDisplay();
+    }
+
+    public bool TrySpendCoins(int amount)
+    {
+        if (amount > Coins) return false;
+
+        Coins -= amount;
+        UpdateDisplay();
+        return true;
+    }
+
+    public void AddCoins(int amount)
+    {
+        Coins += amount;
+        UpdateDisplay();
+    }
+
+    public bool TrySpendCrystals(int amount)
+    {
+        if (amount > Crystals) return false;
+
+        Crystals -= amount;
+        UpdateDisplay();
+        return true;
+    }
+
+    public void AddCrystals(int amount)
+    {
+        Crystals += amount;
+        UpdateDisplay();
+    }
+
+    public void Restore(int coins, int harvested, int crystals)
+    {
+        Coins = coins;
+        Harvested = harvested;
+        Crystals = crystals;
         UpdateDisplay();
     }
 
@@ -36,6 +82,6 @@ public class GardenManager : MonoBehaviour
     void UpdateDisplay()
     {
         if (Display != null)
-            Display.text = "Урожай: " + Harvested;
+            Display.text = "Монеты: " + Coins + "\nКристаллы: " + Crystals + "\nУрожай: " + Harvested;
     }
 }

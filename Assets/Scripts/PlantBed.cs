@@ -2,17 +2,22 @@ using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
-/// Грядка: принимает семена (пакетики) и воду (лейка), растит растения в слотах.
+/// Грядка: принимает семена (пакетики), полив из лейки и инструменты ухода.
+/// Культура растёт только на грядке своего типа.
 /// </summary>
 [RequireComponent(typeof(BoxCollider))]
 public class PlantBed : MonoBehaviour
 {
+    [Header("Тип грядки")]
+    public BedType Bed = BedType.Open;
+
     [Header("Точки посадки (заполняется автоматически при сборке сцены)")]
     public List<Transform> Slots = new List<Transform>();
 
-    [Header("Почва")]
+    [Header("Почва и полив")]
     public Color DrySoil = new Color(0.33f, 0.22f, 0.12f);
     public Color WetSoil = new Color(0.14f, 0.09f, 0.05f);
+    [Tooltip("Сколько воды за секунду струи уходит из лейки и попадает на грядку")]
     public float WaterPerSecond = 0.35f;
 
     readonly List<Plant> _plants = new List<Plant>();
@@ -57,12 +62,17 @@ public class PlantBed : MonoBehaviour
             return;
         }
 
-        if (HasWater(other)) AddWater(WaterPerSecond * 0.5f);
+        var tool = other.GetComponentInParent<CareTool>();
+        if (tool != null) UseTool(tool);
     }
 
     void OnTriggerStay(Collider other)
     {
-        if (HasWater(other)) AddWater(WaterPerSecond * Time.deltaTime);
+        var stream = other.GetComponentInParent<WaterStream>();
+        if (stream == null) return;
+
+        float taken = stream.Drain(WaterPerSecond * Time.deltaTime);
+        if (taken > 0f) AddWater(taken);
     }
 
     void OnTriggerExit(Collider other)
@@ -71,40 +81,93 @@ public class PlantBed : MonoBehaviour
         if (seed != null) _seedsInRange.Remove(seed);
     }
 
-    static bool HasWater(Collider other) => other.GetComponentInParent<WaterStream>() != null;
-
     public void PlantSeed(SeedPacket seed)
     {
-        Transform slot = GetFreeSlot();
-        if (slot == null) return;
+        var crop = CropCatalog.Find(seed.CropName);
+        if (crop == null)
+        {
+            Debug.LogWarning("Неизвестная культура: " + seed.CropName);
+            return;
+        }
 
-        var plant = Plant.Create(slot.position, transform);
-        plant.name = "Растение (" + seed.CropName + ")";
-        plant.GrowthTime = seed.GrowthTime;
-        _plants.Add(plant);
+        if (crop.Bed != Bed)
+        {
+            Debug.Log(crop.Name + " нельзя посадить на грядку типа " + Bed + ".");
+            return;
+        }
+
+        int index = GetFreeSlotIndex();
+        if (index < 0) return;
+
+        var plant = RestorePlant(crop, index);
+        plant.Setup(crop);
+        GameSaver.RequestSave();
+
+        if (seed.Consumable) Destroy(seed.gameObject);
     }
 
-    Transform GetFreeSlot()
+    /// <summary>Создать растение в слоте без инициализации: для загрузки сохранения (затем Restore).</summary>
+    public Plant RestorePlant(CropInfo crop, int slotIndex)
     {
-        foreach (var slot in Slots)
+        if (slotIndex < 0 || slotIndex >= Slots.Count || Slots[slotIndex] == null) return null;
+
+        var plant = Plant.Create(Slots[slotIndex].position, transform);
+        plant.name = "Растение (" + crop.Name + ")";
+        plant.SlotIndex = slotIndex;
+        _plants.Add(plant);
+        return plant;
+    }
+
+    void UseTool(CareTool tool)
+    {
+        if (!tool.HasUses) return;
+
+        var target = NearestPlant(tool.transform.position);
+        if (target != null && target.ApplyCare(tool.Action)) tool.Consume();
+    }
+
+    Plant NearestPlant(Vector3 point)
+    {
+        Plant best = null;
+        float bestDistance = float.MaxValue;
+        foreach (var plant in _plants)
         {
-            if (slot == null) continue;
+            if (plant == null) continue;
+            float distance = Vector3.Distance(plant.transform.position, point);
+            if (distance < bestDistance)
+            {
+                bestDistance = distance;
+                best = plant;
+            }
+        }
+        return best;
+    }
+
+    int GetFreeSlotIndex()
+    {
+        for (int i = 0; i < Slots.Count; i++)
+        {
+            if (Slots[i] == null) continue;
+
             bool busy = false;
             foreach (var p in _plants)
             {
-                if (p != null && Vector3.Distance(p.transform.position, slot.position) < 0.25f) { busy = true; break; }
+                if (p != null && Vector3.Distance(p.transform.position, Slots[i].position) < 0.25f) { busy = true; break; }
             }
-            if (!busy) return slot;
+            if (!busy) return i;
         }
-        return null;
+        return -1;
     }
 
+    /// <summary>Полив: вода попадает на все растения грядки и выполняет действие «полив».</summary>
     public void AddWater(float amount)
     {
         _wetness = Mathf.Clamp01(_wetness + amount);
-        foreach (var p in _plants)
+        foreach (var plant in _plants)
         {
-            if (p != null) p.Water_(amount * 4f);
+            if (plant == null) continue;
+            plant.AddWater(amount);
+            plant.ApplyCare(CareAction.Water);
         }
         UpdateSoilColor();
     }

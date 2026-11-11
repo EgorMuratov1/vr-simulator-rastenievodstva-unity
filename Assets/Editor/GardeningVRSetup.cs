@@ -403,7 +403,6 @@ public static class GardeningVRSetup
 
             var packet = seed.AddComponent<SeedPacket>();
             packet.CropName = crops[i];
-            packet.GrowthTime = 18f + i * 6f;
         }
 
         CreateWateringCan(root.transform);
