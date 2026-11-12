@@ -386,7 +386,7 @@ public static class GardeningVRSetup
         AddBox(root.transform, "Опора", new Vector3(0f, 0.4f, 0f), new Vector3(0.3f, 0.8f, 0.5f), wood, false);
 
         // пакетики с семенами
-        string[] crops = { "Огурец", "Помидор", "Перец" };
+        string[] crops = { "Огурец", "Помидор", "Болгарский перец" };
         var seedMat = GetMaterial("SeedPacket", new Color(0.85f, 0.72f, 0.25f));
         for (int i = 0; i < crops.Length; i++)
         {
@@ -399,7 +399,7 @@ public static class GardeningVRSetup
 
             var rb = seed.AddComponent<Rigidbody>();
             rb.mass = 0.15f;
-            seed.AddComponent<XRGrabInteractable>();
+            GrabSetup.AnyGrabPoint(seed.AddComponent<XRGrabInteractable>());
 
             var packet = seed.AddComponent<SeedPacket>();
             packet.CropName = crops[i];
@@ -420,7 +420,7 @@ public static class GardeningVRSetup
         collider.size = new Vector3(0.4f, 0.4f, 0.35f);
         var rb = can.AddComponent<Rigidbody>();
         rb.mass = 0.8f;
-        can.AddComponent<XRGrabInteractable>();
+        GrabSetup.AnyGrabPoint(can.AddComponent<XRGrabInteractable>());
 
         var body = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
         body.name = "Корпус";

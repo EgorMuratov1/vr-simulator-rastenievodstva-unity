@@ -37,7 +37,7 @@ public static class SecateurModelSetup
         box.size = new Vector3(0.05f, 0.3f, 0.04f);
         box.center = new Vector3(0f, -0.02f, 0f);
 
-        root.AddComponent<XRGrabInteractable>();
+        GrabSetup.AnyGrabPoint(root.AddComponent<XRGrabInteractable>());
         var care = root.AddComponent<CareTool>();
         care.Action = CareAction.Prune;
         care.Uses = -1;

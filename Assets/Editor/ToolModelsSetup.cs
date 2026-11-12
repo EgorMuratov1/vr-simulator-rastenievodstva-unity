@@ -67,7 +67,7 @@ public static class ToolModelsSetup
         box.size = boxSize;
         box.center = boxCenter;
 
-        root.AddComponent<XRGrabInteractable>();
+        GrabSetup.AnyGrabPoint(root.AddComponent<XRGrabInteractable>());
         var care = root.AddComponent<CareTool>();
         care.Action = action;
         care.Uses = uses;

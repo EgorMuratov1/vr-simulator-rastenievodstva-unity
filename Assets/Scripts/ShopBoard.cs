@@ -10,6 +10,7 @@ using UnityEngine.XR.Interaction.Toolkit.Interactables;
 public class ShopBoard : MonoBehaviour
 {
     public const int WeeklySeedLimit = 5;
+    public const int ExtractorPrice = 500;
 
     public static ShopBoard Instance { get; private set; }
 
@@ -40,6 +41,7 @@ public class ShopBoard : MonoBehaviour
     static Material _packetMaterial;
 
     int _week = -1;
+    bool _extractorOwned;
     readonly Dictionary<string, int> _bought = new Dictionary<string, int>();
     readonly List<ShopButton> _buttons = new List<ShopButton>();
     float _nextRefresh;
@@ -60,6 +62,7 @@ public class ShopBoard : MonoBehaviour
     {
         Instance = this;
         BuildBoard();
+        ApplyExtractor();
     }
 
     void OnDestroy()
@@ -80,16 +83,25 @@ public class ShopBoard : MonoBehaviour
 
     public SeedPacket SpawnPacket(string cropName, bool consumable)
     {
-        var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
-        go.name = "Пакетик: " + cropName;
+        var packetSize = new Vector3(0.08f, 0.12f, 0.02f);
+
+        // корень с единичным масштабом, чтобы подпись над пакетиком поворачивалась без искажений
+        var go = new GameObject("Пакетик: " + cropName);
         go.transform.position = SpawnPoint;
-        go.transform.localScale = new Vector3(0.08f, 0.12f, 0.02f);
-        go.GetComponent<Renderer>().sharedMaterial = PacketMaterial();
+
+        var body = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        body.name = "Корпус";
+        body.transform.SetParent(go.transform, false);
+        body.transform.localScale = packetSize;
+        body.GetComponent<Renderer>().sharedMaterial = PacketMaterial();
+        UnityEngine.Object.Destroy(body.GetComponent<Collider>());
+
+        var box = go.AddComponent<BoxCollider>();
+        box.size = packetSize;
 
         var rb = go.AddComponent<Rigidbody>();
-        rb.useGravity = false;
-        rb.isKinematic = true;
         rb.mass = 0.1f;
+        rb.angularDamping = 4f;
 
         go.AddComponent<XRGrabInteractable>();
 
@@ -103,7 +115,7 @@ public class ShopBoard : MonoBehaviour
     {
         EnsureWeek();
 
-        var save = new ShopSave { week = _week };
+        var save = new ShopSave { week = _week, extractorOwned = _extractorOwned };
         foreach (var pair in _bought)
         {
             save.bought.Add(new CountSave { name = pair.Key, count = pair.Value });
@@ -112,6 +124,20 @@ public class ShopBoard : MonoBehaviour
         foreach (var seed in UnityEngine.Object.FindObjectsByType<SeedPacket>(FindObjectsSortMode.None))
         {
             if (seed.Consumable) save.packets.Add(seed.CropName);
+        }
+
+        foreach (var fruit in UnityEngine.Object.FindObjectsByType<Fruit>(FindObjectsSortMode.None))
+        {
+            if (!fruit.Used) save.fruits.Add(new FruitSave { crop = fruit.CropName, price = fruit.Price });
+        }
+
+        var extractor = FindExtractor();
+        if (extractor != null)
+        {
+            foreach (var pair in extractor.Stock)
+            {
+                if (pair.Value > 0) save.extractorStock.Add(new CountSave { name = pair.Key, count = pair.Value });
+            }
         }
 
         return save;
@@ -125,6 +151,55 @@ public class ShopBoard : MonoBehaviour
         _bought.Clear();
         foreach (var entry in save.bought) _bought[entry.name] = entry.count;
         foreach (var cropName in save.packets) SpawnPacket(cropName, true);
+
+        _extractorOwned = save.extractorOwned;
+        ApplyExtractor();
+
+        // плоды, которые были в корзинке или в руке, возвращаются в корзинку
+        var basket = FruitBasket.Find();
+        int index = 0;
+        foreach (var fruit in save.fruits)
+        {
+            var crop = CropCatalog.Find(fruit.crop);
+            if (crop == null) continue;
+
+            Vector3 position = basket != null ? basket.RandomPointInside(index) : SpawnPoint;
+            Fruit.Spawn(crop, fruit.price, position);
+            index++;
+        }
+
+        var extractor = FindExtractor();
+        if (extractor != null)
+        {
+            extractor.ClearStock();
+            foreach (var entry in save.extractorStock) extractor.LoadStock(entry.name, entry.count);
+        }
+    }
+
+    void BuyExtractor()
+    {
+        if (_extractorOwned) return;
+
+        if (GardenManager.Instance == null || !GardenManager.Instance.TrySpendCoins(ExtractorPrice))
+        {
+            Debug.Log("Не хватает монет на экстрактор");
+            return;
+        }
+
+        _extractorOwned = true;
+        ApplyExtractor();
+        GameSaver.RequestSave();
+    }
+
+    void ApplyExtractor()
+    {
+        var extractor = FindExtractor();
+        if (extractor != null) extractor.gameObject.SetActive(_extractorOwned);
+    }
+
+    static SeedExtractor FindExtractor()
+    {
+        return UnityEngine.Object.FindAnyObjectByType<SeedExtractor>(FindObjectsInactive.Include);
     }
 
     void BuySeed(CropInfo crop)
@@ -220,9 +295,12 @@ public class ShopBoard : MonoBehaviour
             button.Text = () => "Мешок " + bag.Name + "\n" + bag.Crystals + " крист → " + bag.Coins + " мон";
         }
 
+        var extractorButton = CreateButton("Экстрактор", new Vector3(0f, -0.27f, 0f), new Vector2(0.4f, 0.06f), BuyExtractor);
+        extractorButton.Text = () => _extractorOwned ? "Экстрактор куплен" : "Экстрактор · " + ExtractorPrice + " мон.";
+
         if (TestMode)
         {
-            CreateButton("Тест", new Vector3(0f, -0.27f, 0f), new Vector2(0.4f, 0.06f), () =>
+            CreateButton("Тест", new Vector3(0f, -0.36f, 0f), new Vector2(0.4f, 0.06f), () =>
             {
                 if (GardenManager.Instance == null) return;
                 GardenManager.Instance.AddCrystals(500);

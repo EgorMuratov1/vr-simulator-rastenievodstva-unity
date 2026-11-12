@@ -1,0 +1,367 @@
+﻿<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Карточка растения — финальный макет</title>
+<style>
+  :root {
+    --bg: #0d1417;
+    --panel: #16202a;
+    --border: #2b3b49;
+    --text: #e6eef5;
+    --muted: #93a6b8;
+    --accent: #4ade80;
+    --gold: #f5c24b;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 28px 20px 60px;
+    background: var(--bg); color: var(--text);
+    font-family: "Segoe UI", system-ui, sans-serif; line-height: 1.55;
+  }
+  .wrap { max-width: 1120px; margin: 0 auto; }
+  h1 { font-size: 26px; margin: 0 0 4px; }
+  h2 { font-size: 19px; margin: 34px 0 10px; }
+  h3 { font-size: 15px; margin: 18px 0 6px; }
+  .sub { color: var(--muted); font-size: 14px; margin: 0 0 20px; }
+  .muted { color: var(--muted); }
+  .small { font-size: 13px; }
+  .lead {
+    background: rgba(74, 222, 128, .07);
+    border-left: 3px solid var(--accent);
+    padding: 12px 16px; border-radius: 0 10px 10px 0; margin: 16px 0;
+  }
+  .row { display: flex; gap: 18px; flex-wrap: wrap; align-items: flex-start; }
+  .frame {
+    background: #101a20; border: 1px solid var(--border); border-radius: 14px;
+    padding: 18px; display: flex; flex-direction: column; align-items: center; gap: 10px;
+  }
+  .cap { font-size: 12px; color: var(--muted); text-align: center; }
+
+  /* ------------------------------------------------ карточка */
+  .card {
+    width: 340px; padding: 14px 14px 12px; border-radius: 16px; color: #fff;
+    font-family: "Segoe UI", system-ui, sans-serif;
+    box-shadow: 0 18px 40px rgba(0,0,0,.55);
+    border: 1px solid rgba(255,255,255,.10);
+    background: linear-gradient(165deg, #17302a, #1e4033 55%, #102420);
+  }
+  .card .title { font-size: 27px; font-weight: 700; line-height: 1.1; letter-spacing: -.2px; }
+  .card .catrow { display: flex; justify-content: space-between; align-items: center; margin: 8px 0 10px; }
+  .card .cat { font-size: 14px; color: #b7dcc6; }
+  .card .icons { display: flex; gap: 6px; }
+  .card .sq {
+    width: 26px; height: 26px; border-radius: 6px; display: flex;
+    align-items: center; justify-content: center;
+    background: rgba(255,255,255,.14); font-size: 13px; font-weight: 700;
+  }
+  .card .sq.lock { background: rgba(232, 163, 61, .22); }
+  .card .sq.star { background: rgba(255,255,255,.18); color: var(--gold); }
+  .card .sq.water { background: rgba(127, 198, 255, .18); }
+
+  .card .band {
+    display: flex; justify-content: space-between; align-items: baseline;
+    background: rgba(255,255,255,.13); border-radius: 7px; padding: 4px 10px;
+  }
+  .card .band .side { display: flex; align-items: baseline; gap: 7px; }
+  .card .band .lbl { font-size: 12px; letter-spacing: 1.3px; opacity: .8; text-transform: uppercase; }
+  .card .band .val { font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.2; }
+  .card .band .price { font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .card .bar { height: 4px; border-radius: 3px; background: rgba(0,0,0,.35); margin: 5px 1px 0; overflow: hidden; }
+  .card .bar i { display: block; height: 100%; background: var(--accent); }
+
+  .card .stars { font-size: 24px; letter-spacing: 4px; margin: 12px 0 2px; color: var(--gold); }
+  .card .stars .off { color: #6f7480; }
+
+  .card ul.stats { list-style: none; margin: 8px 0 0; padding: 0; }
+  .card ul.stats li {
+    display: flex; align-items: baseline; gap: 6px;
+    background: rgba(255,255,255,.075); border-radius: 5px;
+    padding: 3px 9px; margin: 4px 0; font-size: 14px;
+  }
+  .card ul.stats .dot { opacity: .6; }
+  .card ul.stats .name { flex: 1; }
+  .card ul.stats .val { font-weight: 700; font-variant-numeric: tabular-nums; }
+  .card ul.stats .procs {
+    font-size: 11px; font-weight: 700; color: #0d1f12; background: var(--gold);
+    border-radius: 4px; padding: 1px 5px;
+  }
+
+  .card .status { margin-top: 12px; font-size: 15px; font-weight: 700; }
+  .card .status.ripe { color: #7df29a; }
+  .card .status.care { color: #ffbe5c; }
+  .card .status.dry  { color: #7fc6ff; }
+  .card .status.grow { color: #d8e6f0; font-weight: 600; }
+  .card .hint { margin-top: 2px; font-size: 12px; color: rgba(255,255,255,.62); }
+
+  .card.mini { width: 262px; padding: 12px 12px 10px; }
+  .card.mini .title { font-size: 20px; }
+  .card.mini .band .val, .card.mini .band .price { font-size: 19px; }
+  .card.mini .stars { font-size: 17px; margin: 8px 0 2px; }
+  .card.mini .status { font-size: 13px; margin-top: 9px; }
+
+  /* ------------------------------------------------ VR-сцена */
+  .vr {
+    position: relative; height: 540px; border-radius: 16px; overflow: hidden;
+    border: 1px solid var(--border);
+    background:
+      radial-gradient(1000px 500px at 50% 110%, #2c4a33 0%, #182a22 45%, #0d1614 100%);
+  }
+  .vr .floor {
+    position: absolute; left: -10%; right: -10%; bottom: 0; height: 46%;
+    background: linear-gradient(#1b2f24, #0e1a15);
+    transform: perspective(400px) rotateX(62deg); transform-origin: bottom;
+  }
+  .vr .plant {
+    position: absolute; left: 27%; bottom: 118px; width: 26px; height: 150px;
+    background: linear-gradient(#3f7d35, #2c5a27); border-radius: 12px 12px 4px 4px;
+  }
+  .vr .leaf {
+    position: absolute; width: 84px; height: 34px; background: #3f8a34;
+    border-radius: 50%; opacity: .95;
+  }
+  .vr .leaf.a { left: calc(27% - 66px); bottom: 190px; transform: rotate(-18deg); }
+  .vr .leaf.b { left: calc(27% + 20px); bottom: 215px; transform: rotate(16deg); }
+  .vr .leaf.c { left: calc(27% - 48px); bottom: 148px; transform: rotate(-8deg); width: 66px; height: 26px; }
+  .vr .bed {
+    position: absolute; left: 10%; right: 10%; bottom: 62px; height: 62px;
+    background: linear-gradient(#3a2a1a, #241a10); border-radius: 8px;
+    border-top: 10px solid #6b4a2a;
+  }
+  .vr .hold { position: absolute; left: 34%; bottom: 120px; }
+  .vr .hold .card { transform: scale(.56); transform-origin: bottom center; }
+  .vr .note {
+    position: absolute; right: 22px; bottom: 18px; font-size: 12px; color: #9fb3a8;
+    background: rgba(0,0,0,.45); padding: 8px 12px; border-radius: 8px; max-width: 280px;
+  }
+  .vr .angle {
+    position: absolute; left: 22px; top: 18px; font-size: 12px; color: #9fb3a8;
+    background: rgba(0,0,0,.45); padding: 8px 12px; border-radius: 8px;
+  }
+
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { border-bottom: 1px solid var(--border); padding: 8px 10px; text-align: left; vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; }
+  td.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+  ol, ul { margin: 6px 0 6px 20px; padding: 0; }
+  li { margin: 4px 0; }
+  code { background: #0b1216; border: 1px solid var(--border); border-radius: 4px; padding: 1px 5px; font-size: 12px; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  .panel { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 16px; }
+  @media (max-width: 900px) { .grid2 { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <h1>Карточка растения — финальный макет</h1>
+  <p class="sub">Вариант Б · уровень слева, цена справа · без бейджа проков · внизу только статус</p>
+
+  <div class="lead">
+    <strong>Итог правок.</strong> Цвет — зелёный под теплицу. В плашке слева уровень «УР 20/20»,
+    справа цена плода «227 мон.». Бейдж с суммой проков убран — прокы остались только метками «×N»
+    у каждого стата. Внизу — «Готово» и «A / X — собрать», без строки с урожаем.
+  </div>
+
+  <!-- ================================================================ -->
+  <h2>1. Карточка</h2>
+
+  <div class="row">
+    <div class="frame">
+      <div class="card">
+        <div class="title">Ананас</div>
+        <div class="catrow">
+          <span class="cat">Тропическая грядка</span>
+          <span class="icons"><span class="sq star">★</span></span>
+        </div>
+
+        <div class="band">
+          <span class="side"><span class="lbl">УР</span><span class="val">20 / 20</span></span>
+          <span class="side"><span class="price">227</span><span class="lbl">мон.</span></span>
+        </div>
+        <div class="bar"><i style="width:100%"></i></div>
+
+        <div class="stars">★★★★★</div>
+
+        <ul class="stats">
+          <li><span class="dot">•</span><span class="name">Размер</span><span class="val">+18%</span><span class="procs">×2</span></li>
+          <li><span class="dot">•</span><span class="name">Вкус</span><span class="val">+12%</span><span class="procs">×1</span></li>
+          <li><span class="dot">•</span><span class="name">Сорт</span><span class="val">+11</span><span class="procs">×3</span></li>
+          <li><span class="dot">•</span><span class="name">Качество</span><span class="val">+21%</span></li>
+        </ul>
+
+        <div class="status ripe">Готово</div>
+        <div class="hint">A / X — собрать</div>
+      </div>
+      <span class="cap">готовое растение · 100 %</span>
+    </div>
+
+    
+  </div>
+
+  <!-- ================================================================ -->
+  <h2>2. Как это выглядит в шлеме</h2>
+  <p class="small muted">Карточка 30 × 40 см висит в 1,5 м над грядкой. Подходишь ближе — она
+  подъезжает и чуть уменьшается, чтобы не закрывать куст.</p>
+
+  <div class="vr">
+    <div class="floor"></div>
+    <div class="bed"></div>
+    <div class="plant"></div>
+    <div class="leaf a"></div>
+    <div class="leaf b"></div>
+    <div class="leaf c"></div>
+
+    <div class="hold">
+      <div class="card">
+        <div class="title">Ананас</div>
+        <div class="catrow">
+          <span class="cat">Тропическая грядка</span>
+          <span class="icons"><span class="sq star">★</span></span>
+        </div>
+        <div class="band">
+          <span class="side"><span class="lbl">УР</span><span class="val">20 / 20</span></span>
+          <span class="side"><span class="price">227</span><span class="lbl">мон.</span></span>
+        </div>
+        <div class="bar"><i style="width:100%"></i></div>
+        <div class="stars">★★★★★</div>
+        <ul class="stats">
+          <li><span class="dot">•</span><span class="name">Размер</span><span class="val">+18%</span><span class="procs">×2</span></li>
+          <li><span class="dot">•</span><span class="name">Вкус</span><span class="val">+12%</span><span class="procs">×1</span></li>
+          <li><span class="dot">•</span><span class="name">Сорт</span><span class="val">+11</span><span class="procs">×3</span></li>
+          <li><span class="dot">•</span><span class="name">Качество</span><span class="val">+21%</span></li>
+        </ul>
+        <div class="status ripe">Готово</div>
+        <div class="hint">A / X — собрать</div>
+      </div>
+    </div>
+
+    <div class="angle">поле зрения ≈ 90° · карточка на 1,5 м</div>
+    <div class="note">Заголовок в мире — 28 мм, строки статов — 18 мм. На метре читается
+    спокойно, на полутора нужно вглядываться, поэтому при наведении луча карточка
+    подходит ближе.</div>
+  </div>
+
+  <!-- ================================================================ -->
+  <h2>3. Состояния</h2>
+  <p class="small muted">Верх и плашка одинаковые, меняются звёзды, иконка и нижняя строка.</p>
+
+  <div class="row">
+
+    <div class="card mini">
+      <div class="title">Помидор</div>
+      <div class="catrow">
+        <span class="cat">Теплица</span>
+        <span class="icons"><span class="sq lock">🔒</span></span>
+      </div>
+      <div class="band">
+        <span class="side"><span class="lbl">УР</span><span class="val">8 / 20</span></span>
+        <span class="side"><span class="price">8</span><span class="lbl">мон.</span></span>
+      </div>
+      <div class="bar"><i style="width:40%"></i></div>
+      <div class="stars">★★<span class="off">★★★</span></div>
+      <div class="status care">Нужно: полив + обрезка</div>
+      <div class="hint">рост стоит на рубеже 8</div>
+    </div>
+
+    <div class="card mini">
+      <div class="title">Огурец</div>
+      <div class="catrow">
+        <span class="cat">Теплица</span>
+        <span class="icons"><span class="sq water">💧</span></span>
+      </div>
+      <div class="band">
+        <span class="side"><span class="lbl">УР</span><span class="val">6 / 20</span></span>
+        <span class="side"><span class="price">4</span><span class="lbl">мон.</span></span>
+      </div>
+      <div class="bar"><i style="width:30%; background:#7fc6ff"></i></div>
+      <div class="stars">★★<span class="off">★★★</span></div>
+      <div class="status dry">Нет воды</div>
+      <div class="hint">полейте из лейки</div>
+    </div>
+
+    <div class="card mini">
+      <div class="title">Клубника</div>
+      <div class="catrow">
+        <span class="cat">Ягодная грядка</span>
+        <span class="icons"><span class="sq star">★</span></span>
+      </div>
+      <div class="band">
+        <span class="side"><span class="lbl">УР</span><span class="val">12 / 20</span></span>
+        <span class="side"><span class="price">36</span><span class="lbl">мон.</span></span>
+      </div>
+      <div class="bar"><i style="width:60%"></i></div>
+      <div class="stars">★★★<span class="off">★★</span></div>
+      <div class="status grow">До ур. 13: 42 с</div>
+      <div class="hint">вода 64%</div>
+    </div>
+
+    <div class="card mini">
+      <div class="title">Арбуз</div>
+      <div class="catrow">
+        <span class="cat">Тропическая грядка</span>
+        <span class="icons"><span class="sq star">★</span></span>
+      </div>
+      <div class="band">
+        <span class="side"><span class="lbl">УР</span><span class="val">20 / 20</span></span>
+        <span class="side"><span class="price">625</span><span class="lbl">мон.</span></span>
+      </div>
+      <div class="bar"><i style="width:100%"></i></div>
+      <div class="stars">★★★★★</div>
+      <div class="status ripe">Готово</div>
+      <div class="hint">A / X — собрать</div>
+    </div>
+
+  </div>
+
+  <!-- ================================================================ -->
+  <h2>4. Что уйдёт в Unity</h2>
+
+  <div class="grid2">
+    <div class="panel">
+      <table>
+        <thead><tr><th>Элемент</th><th>Размер в мире</th></tr></thead>
+        <tbody>
+          <tr><td>Карточка</td><td class="num">300 × 400 мм</td></tr>
+          <tr><td>Заголовок</td><td class="num">28 мм</td></tr>
+          <tr><td>Тип грядки</td><td class="num">14 мм</td></tr>
+          <tr><td>Плашка УР / цена</td><td class="num">24 мм</td></tr>
+          <tr><td>Звёзды</td><td class="num">24 мм</td></tr>
+          <tr><td>Строки статов</td><td class="num">18 мм</td></tr>
+          <tr><td>Статус</td><td class="num">18 мм</td></tr>
+          <tr><td>Подсказка</td><td class="num">13 мм</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="panel">
+      <h3>Как собирается</h3>
+      <ul class="small">
+        <li><code>World Space Canvas</code> 340 × 440 px, масштаб 0,0009;</li>
+        <li>фон и плашки — <code>Image</code> с закруглённым спрайтом;</li>
+        <li>текст — <code>UI Text</code> со шрифтом LegacyRuntime (кириллица есть);</li>
+        <li>звёзды и иконки — спрайты, сгенерированные кодом один раз;</li>
+        <li>висит на 55 см над почвой, смотрит на камеру;</li>
+        <li>появляется в радиусе 1,5 м или при наведении луча;</li>
+        <li>старая подпись на <code>TextMesh</code> удаляется.</li>
+      </ul>
+
+      <h3>Что показывается всегда</h3>
+      <ul class="small">
+        <li>название и тип грядки;</li>
+        <li>уровень и цена за плод;</li>
+        <li>ряд культуры звёздами;</li>
+        <li>статы с метками проков «×N»;</li>
+        <li>статус одной строкой.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="lead">
+    Если всё так — скажите, и я перенесу карточку в Unity: заменю подпись у растения,
+    соберу генератор спрайтов и проверю на сцене.
+  </div>
+
+</div>
+</body>
+</html>

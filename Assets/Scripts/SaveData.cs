@@ -52,11 +52,21 @@ public class CountSave
 }
 
 [Serializable]
+public class FruitSave
+{
+    public string crop;
+    public int price;
+}
+
+[Serializable]
 public class ShopSave
 {
     public int week = -1;
     public List<CountSave> bought = new List<CountSave>();
     public List<string> packets = new List<string>();
+    public bool extractorOwned;
+    public List<FruitSave> fruits = new List<FruitSave>();
+    public List<CountSave> extractorStock = new List<CountSave>();
 }
 
 /// <summary>Файлы сохранений: save_1.json … save_3.json в папке данных приложения.</summary>

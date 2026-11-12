@@ -1,0 +1,312 @@
+﻿<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>План теплицы — вариант 3</title>
+<style>
+  :root {
+    --bg: #0d1417;
+    --panel: #16202a;
+    --border: #2b3b49;
+    --text: #e6eef5;
+    --muted: #93a6b8;
+    --accent: #4ade80;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 28px 20px 60px;
+    background: var(--bg);
+    color: var(--text);
+    font-family: "Segoe UI", system-ui, sans-serif;
+    line-height: 1.55;
+  }
+  .wrap { max-width: 1080px; margin: 0 auto; }
+  h1 { font-size: 26px; margin: 0 0 4px; }
+  h2 { font-size: 19px; margin: 32px 0 10px; }
+  h3 { font-size: 15px; margin: 18px 0 6px; }
+  .sub { color: var(--muted); font-size: 14px; margin: 0 0 20px; }
+  .muted { color: var(--muted); }
+  .small { font-size: 13px; }
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 18px;
+    margin: 14px 0;
+  }
+  .lead {
+    background: rgba(74, 222, 128, 0.07);
+    border-left: 3px solid var(--accent);
+    padding: 12px 16px;
+    border-radius: 0 10px 10px 0;
+    margin: 16px 0;
+  }
+  svg { display: block; width: 100%; height: auto; }
+  svg text { font-family: "Segoe UI", system-ui, sans-serif; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { border-bottom: 1px solid var(--border); padding: 8px 10px; text-align: left; }
+  th { color: var(--muted); font-weight: 600; }
+  td.num { font-variant-numeric: tabular-nums; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  @media (max-width: 780px) { .grid { grid-template-columns: 1fr; } }
+  .legend { display: flex; gap: 18px; flex-wrap: wrap; font-size: 13px; color: var(--muted); margin-top: 8px; }
+  .legend i { display: inline-block; width: 11px; height: 11px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+  ol, ul { margin: 6px 0 6px 20px; padding: 0; }
+  li { margin: 4px 0; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <h1>План теплицы — вариант 3</h1>
+  <p class="sub">Грядки сплошной дугой слева · стол у верхнего края дуги · всё остальное справа и сзади</p>
+
+  <div class="lead">
+    <strong>Что поменялось.</strong> Грядки стоят не торцом, а вдоль дуги, вплотную друг к другу.
+    Так все девять лунок оказываются на одном расстоянии — 1,1–1,25 м, без «дальних» лунок.
+    Дуга занимает левую половину от 11 до 5 часов, стол встаёт у её верхнего конца.
+  </div>
+
+  <h2>Вид сверху</h2>
+
+  <div class="panel">
+    <svg viewBox="0 0 780 700" role="img" aria-label="План теплицы сверху">
+      <defs>
+        <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+          <path d="M 0 0 L 10 5 L 0 10 z" fill="#4ade80"/>
+        </marker>
+        <pattern id="hatch" width="8" height="8" patternTransform="rotate(45)" patternUnits="userSpaceOnUse">
+          <line x1="0" y1="0" x2="0" y2="8" stroke="#2b3b49" stroke-width="2"/>
+        </pattern>
+      </defs>
+
+      <rect x="170" y="130" width="440" height="440" fill="#141d24"/>
+      <rect x="170" y="130" width="440" height="440" fill="url(#hatch)" opacity="0.35"/>
+      <rect x="170" y="130" width="440" height="440" fill="rgba(140,200,220,0.14)" stroke="#5d7c8f" stroke-width="6"/>
+
+      <rect x="240" y="564" width="80" height="12" fill="#0d1417" stroke="#5d7c8f" stroke-width="2"/>
+      <path d="M 240 570 A 80 80 0 0 0 320 490" fill="none" stroke="#5d7c8f" stroke-width="1.5" stroke-dasharray="5 5"/>
+      <text x="280" y="594" font-size="12" fill="#93a6b8" text-anchor="middle">дверь</text>
+
+      <circle cx="390" cy="350" r="134" fill="none" stroke="#4ade80" stroke-width="1" stroke-dasharray="3 7" opacity="0.45"/>
+      <circle cx="390" cy="350" r="95" fill="rgba(74,222,128,0.05)" stroke="#4ade80" stroke-width="1.5" stroke-dasharray="5 5" opacity="0.8"/>
+      <text x="398" y="408" font-size="11" fill="#4ade80">0,95 м — край грядки</text>
+      <text x="398" y="436" font-size="11" fill="#93a6b8">1,34 м — крайняя лунка</text>
+
+      <g transform="translate(320 266) rotate(-40)">
+        <rect x="-60" y="-27.5" width="120" height="55" rx="6" fill="#3a2a1a" stroke="#b07a3f" stroke-width="3"/>
+        <rect x="-56" y="-23.5" width="112" height="47" rx="4" fill="#7a5230"/>
+        <circle cx="-50" cy="0" r="8" fill="#2a1a0e" stroke="#c9a06a" stroke-width="1.5"/>
+        <circle cx="0" cy="0" r="8" fill="#2a1a0e" stroke="#c9a06a" stroke-width="1.5"/>
+        <circle cx="50" cy="0" r="8" fill="#2a1a0e" stroke="#c9a06a" stroke-width="1.5"/>
+        <text x="0" y="17" font-size="10" fill="#f0e3d0" text-anchor="middle">Грядка 1</text>
+      </g>
+
+      <g transform="translate(280 350) rotate(90)">
+        <rect x="-60" y="-27.5" width="120" height="55" rx="6" fill="#3a2a1a" stroke="#b07a3f" stroke-width="3"/>
+        <rect x="-56" y="-23.5" width="112" height="47" rx="4" fill="#7a5230"/>
+        <circle cx="-50" cy="0" r="8" fill="#2a1a0e" stroke="#c9a06a" stroke-width="1.5"/>
+        <circle cx="0" cy="0" r="8" fill="#2a1a0e" stroke="#c9a06a" stroke-width="1.5"/>
+        <circle cx="50" cy="0" r="8" fill="#2a1a0e" stroke="#c9a06a" stroke-width="1.5"/>
+        <text x="0" y="17" font-size="10" fill="#f0e3d0" text-anchor="middle">Грядка 2</text>
+      </g>
+
+      <g transform="translate(320 434) rotate(40)">
+        <rect x="-60" y="-27.5" width="120" height="55" rx="6" fill="#3a2a1a" stroke="#b07a3f" stroke-width="3"/>
+        <rect x="-56" y="-23.5" width="112" height="47" rx="4" fill="#7a5230"/>
+        <circle cx="-50" cy="0" r="8" fill="#2a1a0e" stroke="#c9a06a" stroke-width="1.5"/>
+        <circle cx="0" cy="0" r="8" fill="#2a1a0e" stroke="#c9a06a" stroke-width="1.5"/>
+        <circle cx="50" cy="0" r="8" fill="#2a1a0e" stroke="#c9a06a" stroke-width="1.5"/>
+        <text x="0" y="17" font-size="10" fill="#f0e3d0" text-anchor="middle">Грядка 3</text>
+      </g>
+
+      <g transform="rotate(40 432 232)">
+        <rect x="372" y="207" width="120" height="50" rx="5" fill="#4a3320" stroke="#b07a3f" stroke-width="3"/>
+        <text x="432" y="237" font-size="11" fill="#f0e3d0" text-anchor="middle">Стол · инструменты</text>
+      </g>
+
+      <circle cx="495" cy="320" r="20" fill="#2b4a5c" stroke="#7fb6cf" stroke-width="3"/>
+      <circle cx="495" cy="320" r="10" fill="#3d6b82"/>
+      <text x="495" y="290" font-size="11" fill="#93a6b8" text-anchor="middle">бочка</text>
+
+      <rect x="525" y="355" width="60" height="60" rx="4" fill="none" stroke="#93a6b8" stroke-width="1.5" stroke-dasharray="6 5"/>
+      <text x="555" y="382" font-size="10" fill="#93a6b8" text-anchor="middle">экстрактор</text>
+      <text x="555" y="396" font-size="9" fill="#6b7f92" text-anchor="middle">позже</text>
+
+      <rect x="525" y="440" width="60" height="60" rx="4" fill="none" stroke="#93a6b8" stroke-width="1.5" stroke-dasharray="6 5"/>
+      <text x="555" y="468" font-size="10" fill="#93a6b8" text-anchor="middle">гача</text>
+      <text x="555" y="482" font-size="9" fill="#6b7f92" text-anchor="middle">позже</text>
+
+      <rect x="320" y="559" width="140" height="12" rx="3" fill="#243a2c" stroke="#4ade80" stroke-width="2"/>
+      <text x="390" y="569" font-size="11" fill="#4ade80" text-anchor="middle">магазин</text>
+
+      <rect x="400" y="129" width="70" height="12" rx="3" fill="#243a2c" stroke="#4ade80" stroke-width="2"/>
+      <text x="435" y="138" font-size="10" fill="#4ade80" text-anchor="middle">щит</text>
+
+      <circle cx="390" cy="350" r="13" fill="#4ade80"/>
+      <circle cx="390" cy="350" r="5" fill="#0d1417"/>
+      <path d="M 390 350 L 350 240 L 450 240 Z" fill="#4ade80" opacity="0.12"/>
+      <text x="406" y="376" font-size="12" fill="#4ade80">игрок</text>
+
+      <line x1="665" y1="180" x2="665" y2="140" stroke="#4ade80" stroke-width="2" marker-end="url(#arrow)"/>
+      <text x="665" y="198" font-size="11" fill="#93a6b8" text-anchor="middle">+Z</text>
+      <text x="665" y="212" font-size="11" fill="#93a6b8" text-anchor="middle">вперёд</text>
+    </svg>
+
+    <div class="legend">
+      <span><i style="background:#7a5230"></i>грядка</span>
+      <span><i style="background:#4a3320"></i>стол</span>
+      <span><i style="background:#3d6b82"></i>бочка</span>
+      <span><i style="background:#243a2c;border:1px solid #4ade80"></i>доска</span>
+      <span><i style="background:transparent;border:1px dashed #93a6b8"></i>позже</span>
+    </div>
+  </div>
+
+  <h2>Разрез по высоте</h2>
+  <p class="small muted">Сечение через игрока по оси «вперёд–назад». Слева — магазин, справа — стол и щит.</p>
+
+  <div class="panel">
+    <svg viewBox="0 0 700 340" role="img" aria-label="Разрез теплицы по высоте">
+      <line x1="100" y1="280" x2="600" y2="280" stroke="#5d7c8f" stroke-width="3"/>
+      <polyline points="174,96 350,32 526,96" fill="none" stroke="#5d7c8f" stroke-width="4"/>
+      <line x1="174" y1="96" x2="174" y2="280" stroke="#5d7c8f" stroke-width="4"/>
+      <line x1="526" y1="96" x2="526" y2="280" stroke="#5d7c8f" stroke-width="4"/>
+      <rect x="150" y="100" width="24" height="180" fill="rgba(140,200,220,0.14)"/>
+      <rect x="526" y="100" width="24" height="180" fill="rgba(140,200,220,0.14)"/>
+
+      <rect x="180" y="104" width="9" height="72" rx="2" fill="#4ade80"/>
+      <text x="196" y="122" font-size="11" fill="#4ade80">магазин</text>
+      <text x="196" y="136" font-size="10" fill="#93a6b8">1,3–2,2 м</text>
+
+      <rect x="517" y="120" width="9" height="24" rx="2" fill="#4ade80"/>
+      <text x="511" y="116" font-size="10" fill="#93a6b8" text-anchor="end">щит 1,7–2,0 м</text>
+
+      <g opacity="0.5">
+        <rect x="210" y="212" width="60" height="68" rx="3" fill="none" stroke="#b07a3f" stroke-width="2" stroke-dasharray="6 5"/>
+        <line x1="240" y1="212" x2="240" y2="170" stroke="#4e7a2a" stroke-width="4"/>
+        <ellipse cx="228" cy="182" rx="12" ry="6" fill="#4e7a2a"/>
+        <ellipse cx="252" cy="190" rx="12" ry="6" fill="#4e7a2a"/>
+        <ellipse cx="240" cy="166" rx="11" ry="8" fill="#5c8f33"/>
+        <text x="240" y="300" font-size="10" fill="#93a6b8" text-anchor="middle">грядка 0,85 м</text>
+      </g>
+
+      <rect x="434" y="204" width="40" height="76" rx="3" fill="#4a3320" stroke="#b07a3f" stroke-width="3"/>
+      <text x="454" y="300" font-size="10" fill="#93a6b8" text-anchor="middle">стол 0,95 м</text>
+
+      <circle cx="350" cy="150" r="10" fill="none" stroke="#4ade80" stroke-width="2"/>
+      <line x1="350" y1="160" x2="350" y2="220" stroke="#4ade80" stroke-width="2"/>
+      <line x1="350" y1="220" x2="338" y2="280" stroke="#4ade80" stroke-width="2"/>
+      <line x1="350" y1="220" x2="362" y2="280" stroke="#4ade80" stroke-width="2"/>
+      <line x1="350" y1="150" x2="324" y2="205" stroke="#4ade80" stroke-width="2"/>
+      <line x1="350" y1="150" x2="376" y2="205" stroke="#4ade80" stroke-width="2"/>
+
+      <line x1="100" y1="152" x2="600" y2="152" stroke="#fbbf24" stroke-width="1" stroke-dasharray="6 6" opacity="0.7"/>
+      <text x="100" y="146" font-size="10" fill="#fbbf24">глаза 1,6 м</text>
+
+      <line x1="100" y1="280" x2="100" y2="90" stroke="#2b3b49" stroke-width="1"/>
+      <g font-size="10" fill="#93a6b8">
+        <line x1="94" y1="280" x2="106" y2="280" stroke="#2b3b49"/><text x="110" y="284">0</text>
+        <line x1="94" y1="212" x2="106" y2="212" stroke="#2b3b49"/><text x="110" y="216">0,85</text>
+        <line x1="94" y1="204" x2="106" y2="204" stroke="#2b3b49"/><text x="110" y="200">0,95</text>
+        <line x1="94" y1="96" x2="106" y2="96" stroke="#2b3b49"/><text x="110" y="92">2,3</text>
+      </g>
+    </svg>
+  </div>
+
+  <h2>Объекты и расстояния</h2>
+
+  <div class="panel">
+    <table>
+      <thead>
+        <tr><th>Объект</th><th>Позиция (x; z), м</th><th>Размер, м</th><th>Высота, м</th><th>До игрока</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Грядка 1</td><td class="num">−0,72; 1,02</td><td class="num">1,15 × 0,55</td><td class="num">0,85</td><td class="num">0,95–1,34</td></tr>
+        <tr><td>Грядка 2</td><td class="num">−1,25; 0</td><td class="num">1,15 × 0,55</td><td class="num">0,85</td><td class="num">0,95–1,34</td></tr>
+        <tr><td>Грядка 3</td><td class="num">−0,72; −1,02</td><td class="num">1,15 × 0,55</td><td class="num">0,85</td><td class="num">0,95–1,34</td></tr>
+        <tr><td>Стол с инструментами</td><td class="num">0,42; 1,18 · поворот 40°</td><td class="num">1,2 × 0,5</td><td class="num">0,95</td><td class="num">1,0 до края</td></tr>
+        <tr><td>Бочка</td><td class="num">1,05; 0,30</td><td class="num">⌀ 0,4</td><td class="num">0,9</td><td class="num">1,09</td></tr>
+        <tr><td>Магазин</td><td class="num">задняя стена, 180°</td><td class="num">1,15 × 0,95</td><td class="num">1,25–2,2</td><td class="num">2,2 — луч</td></tr>
+        <tr><td>Щит</td><td class="num">передняя стена</td><td class="num">0,7 × 0,3</td><td class="num">1,7–2,06</td><td class="num">1,3</td></tr>
+        <tr><td class="muted">Экстрактор, гача</td><td class="num muted">1,45; −0,4 и −1,2</td><td class="num muted">0,6 × 0,6</td><td class="num muted">1,5–1,6</td><td class="num muted">1,5–1,8</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2>Что даёт дуга</h2>
+
+  <div class="grid">
+    <div class="panel">
+      <h3>Одинаковое расстояние</h3>
+      <p class="small">Все девять лунок — на 1,25–1,34 м. Ходить между грядками не нужно: дотягиваешься
+      через борт с наклоном, как через кухонный стол.</p>
+    </div>
+    <div class="panel">
+      <h3>Дуга от 11 до 5 часов</h3>
+      <p class="small">Три грядки по 1,15 м занимают 165°. Меньше не получится: на 120° три грядки по три
+      лунки физически не встают, если лунки через 0,5 м.</p>
+    </div>
+    <div class="panel">
+      <h3>Стол сдвинут вправо</h3>
+      <p class="small">Верхний конец дуги занимает место слева от центра, поэтому стол стоит на 0,35 м
+      правее. Иначе грядка упирается в его левый угол.</p>
+    </div>
+    <div class="panel">
+      <h3>Нижняя грядка и магазин</h3>
+      <p class="small">Дуга заканчивается в метре перед задней стеной. Магазин висит выше (1,3–2,2 м),
+      луч проходит над растениями — доска читается и нажимается.</p>
+    </div>
+  </div>
+
+  <div class="lead">
+    <strong>Растения ещё меньше.</strong> Лунки через 0,5 м, поэтому максимальный размер куста — 0,5.
+    Верх растения — около 1,3 м. Если хотите кусты крупнее, придётся раздвинуть лунки до 0,6,
+    а грядку удлинить до 1,4 — тогда дуга станет шире и упрётся в заднюю стену.
+  </div>
+
+  <h2>Что поменяется в сцене</h2>
+
+  <div class="panel">
+    <table>
+      <thead><tr><th>Параметр</th><th>Сейчас</th><th>Станет</th></tr></thead>
+      <tbody>
+        <tr><td>Старт игрока</td><td class="num">(0; 0; −3,6)</td><td class="num">(0; 0; 0)</td></tr>
+        <tr><td>Комната</td><td class="num">открытая площадка</td><td class="num">4,4 × 4,4 м, стекло, крыша 3,1 м</td></tr>
+        <tr><td>Грядки</td><td class="num">1,56 × 3,0 на земле</td><td class="num">1,2 × 0,55, верх 0,85 м, дугой</td></tr>
+        <tr><td>Лунки</td><td class="num">0,9 м</td><td class="num">0,5 м, все на 1,1–1,25 м от игрока</td></tr>
+        <tr><td>Растение</td><td class="num">размер 1,0</td><td class="num">размер 0,5, верх ≈1,3 м</td></tr>
+        <tr><td>Подпись растения</td><td class="num">+1,05 м от земли</td><td class="num">+0,45 м от верха грядки</td></tr>
+        <tr><td>Стол</td><td class="num">за спиной в 3 м</td><td class="num">впереди справа, поворот 40°</td></tr>
+        <tr><td>Бочка</td><td class="num">отдельно</td><td class="num">справа от игрока, 1,09 м</td></tr>
+        <tr><td>Магазин</td><td class="num">висит в воздухе</td><td class="num">задняя стена, 1,3–2,2 м</td></tr>
+        <tr><td>Щит</td><td class="num">в центре комнаты</td><td class="num">передняя стена над столом</td></tr>
+        <tr><td>Дверь</td><td class="num">нет</td><td class="num">задняя стена слева</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2>Что уточнить</h2>
+
+  <div class="panel">
+    <h3>1. Четвёртая грядка</h3>
+    <p class="small">Дуга уже занимает 150° слева. Четвёртая грядка встанет только справа от стола,
+    между бочкой и машинами — а это самое бойкое место. Другой вариант: две лунки вместо трёх
+    у всех грядок, тогда дуга сжимается до 100° и место справа освобождается.</p>
+
+    <h3>2. Зазоры между грядками</h3>
+    <p class="small">Сейчас грядки стоят вплотную, как на вашем рисунке. Можно раздвинуть на 4–6 см
+    для «швов» — визуально будет читаться как три отдельных ящика, а не одна стена.</p>
+
+    <h3>3. Продажа урожая</h3>
+    <p class="small">Белые блоки вы назвали свободным местом, приёмного ящика нет. Значит, продажа
+    остаётся мгновенной по A/X, когда наводишь луч на растение. Так и оставляем?</p>
+
+    <h3>4. Машины</h3>
+    <p class="small">Экстрактор и гача — справа вдоль стены, друг за другом. Хватит ли места, когда
+    добавим доску заказов? Её можно повесить на правую стену над машинами.</p>
+  </div>
+
+</div>
+</body>
+</html>

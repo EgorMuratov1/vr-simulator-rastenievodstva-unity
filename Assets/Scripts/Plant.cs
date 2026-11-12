@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.XR.Interaction.Toolkit.Interactors;
 
@@ -20,7 +20,8 @@ public class Plant : MonoBehaviour
     public float MaxWater = 1f;
     public float StartWater = 0.3f;
     public float WaterDrainPerSecond = 0.004f;
-    public float MaxSize = 1.0f;
+    [Tooltip("Максимальный размер куста: верх растения ≈ 0,75 × MaxSize над грядкой")]
+    public float MaxSize = 0.5f;
 
     [Header("Цвет")]
     public Color DryColor = new Color(0.45f, 0.32f, 0.12f);
@@ -35,24 +36,24 @@ public class Plant : MonoBehaviour
     public bool NeedsCare => _pending.Count > 0;
     public IReadOnlyList<CareAction> PendingCare => _pending;
     public bool IsRipe => Level >= MaxLevel && !NeedsCare;
+    public float Progress => _progress;
 
     readonly List<CareAction> _pending = new List<CareAction>();
     float _progress;
 
     Transform _visual;
     Material _leafMaterial;
-    TextMesh _label;
+    PlantCard _card;
 
     void Awake()
     {
         var capsule = GetComponent<CapsuleCollider>();
-        capsule.center = new Vector3(0f, 0.5f, 0f);
-        capsule.height = 1f;
-        capsule.radius = 0.22f;
+        capsule.center = new Vector3(0f, 0.3f, 0f);
+        capsule.height = 0.6f;
+        capsule.radius = 0.18f;
         capsule.isTrigger = false;
 
         BuildVisual();
-        BuildLabel();
         ApplyVisual();
     }
 
@@ -63,7 +64,7 @@ public class Plant : MonoBehaviour
         Water = StartWater;
         HarvestInput.EnsureExists();
         ApplyVisual();
-        UpdateLabel();
+        EnsureCard();
     }
 
     /// <summary>Восстановить состояние из сохранения (вместо Setup).</summary>
@@ -92,7 +93,7 @@ public class Plant : MonoBehaviour
         HarvestInput.EnsureExists();
         RefreshStage();
         ApplyVisual();
-        UpdateLabel();
+        EnsureCard();
     }
 
     public PlantSave ToSave()
@@ -125,7 +126,11 @@ public class Plant : MonoBehaviour
         Advance(Time.deltaTime);
         RefreshStage();
         ApplyVisual();
-        UpdateLabel();
+    }
+
+    void EnsureCard()
+    {
+        if (_card == null) _card = PlantCard.Attach(this);
     }
 
     /// <summary>
@@ -186,11 +191,21 @@ public class Plant : MonoBehaviour
         return new HarvestYield(Stats.FruitCount(Crop), Stats.PricePerFruit(Crop, Level));
     }
 
-    /// <summary>Собрать урожай: монеты и плоды уходят в GardenManager, растение исчезает.</summary>
+    /// <summary>Собрать урожай: плоды падают в корзинку на столе, растение исчезает.</summary>
     public void Harvest()
     {
         var result = Yield();
-        if (GardenManager.Instance != null) GardenManager.Instance.Sell(result.Total, result.Fruits);
+        var basket = FruitBasket.Find();
+
+        for (int i = 0; i < result.Fruits; i++)
+        {
+            Vector3 position = basket != null
+                ? basket.RandomPointInside(i)
+                : transform.position + new Vector3((i - (result.Fruits - 1) * 0.5f) * 0.08f, 0.8f, 0f);
+
+            Fruit.Spawn(Crop, result.PricePerFruit, position);
+        }
+
         GameSaver.RequestSave();
         Destroy(gameObject);
     }
@@ -238,7 +253,7 @@ public class Plant : MonoBehaviour
         return _pointers;
     }
 
-    bool PointedAt()
+    public bool PointedAt()
     {
         foreach (var pointer in Pointers())
         {
@@ -251,61 +266,6 @@ public class Plant : MonoBehaviour
             }
         }
         return false;
-    }
-
-    // ---------- подпись ----------
-
-    void BuildLabel()
-    {
-        var go = new GameObject("Подпись");
-        go.transform.SetParent(transform, false);
-        go.transform.localPosition = new Vector3(0f, 1.05f, 0f);
-
-        _label = go.AddComponent<TextMesh>();
-        _label.characterSize = 0.02f;
-        _label.fontSize = 64;
-        _label.anchor = TextAnchor.MiddleCenter;
-        _label.alignment = TextAlignment.Center;
-        _label.color = Color.white;
-    }
-
-    void UpdateLabel()
-    {
-        if (_label == null || Crop == null) return;
-
-        var cam = Camera.main;
-        if (cam == null) return;
-
-        bool near = Vector3.Distance(cam.transform.position, transform.position) < 1.5f || PointedAt();
-        if (_label.gameObject.activeSelf != near) _label.gameObject.SetActive(near);
-        if (!near) return;
-
-        _label.transform.rotation = Quaternion.LookRotation(_label.transform.position - cam.transform.position);
-
-        var result = Yield();
-        string header = Crop.Name + " · ур. " + Level + "/" + MaxLevel
-            + "\n" + StatusLine()
-            + "\nПлодов: " + result.Fruits + " · " + result.PricePerFruit + " мон."
-            + "\nA / X — собрать";
-        string stats = Stats.Describe();
-        _label.text = stats.Length > 0 ? header + "\n" + stats : header;
-    }
-
-    string StatusLine()
-    {
-        if (IsRipe) return "Готово к сбору";
-        if (NeedsCare) return "Сделать: " + CareList();
-        if (Water <= 0f) return "Нет воды";
-
-        float seconds = (1f - _progress) * Crop.SecondsPerLevel;
-        return "До ур. " + (Level + 1) + ": " + Mathf.CeilToInt(seconds) + " с";
-    }
-
-    string CareList()
-    {
-        var names = new List<string>();
-        foreach (var action in _pending) names.Add(CropCatalog.CareName(action));
-        return string.Join(" + ", names);
     }
 
     // ---------- внешний вид ----------

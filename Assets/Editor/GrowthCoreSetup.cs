@@ -30,6 +30,7 @@ public static class GrowthCoreSetup
             beds[i].Bed = i < BedTypes.Length ? BedTypes[i] : BedType.Open;
             EditorUtility.SetDirty(beds[i]);
         }
+        GreenhouseSetup.RestyleBeds();
 
         Vector3 origin = beds[0].transform.position;
 
@@ -96,7 +97,7 @@ public static class GrowthCoreSetup
         rb.isKinematic = true;
         rb.mass = 0.3f;
 
-        tool.AddComponent<XRGrabInteractable>();
+        GrabSetup.AnyGrabPoint(tool.AddComponent<XRGrabInteractable>());
         var care = tool.AddComponent<CareTool>();
         care.Action = action;
         care.Uses = uses;
