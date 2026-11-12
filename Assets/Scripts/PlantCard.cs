@@ -13,7 +13,7 @@ public class PlantCard : MonoBehaviour
     const float Width = 340f;
     const float Pad = 14f;
     const float Scale = 0.0009f;          // 340 px → 30,6 см
-    const float BottomAbovePlant = 0.5f;  // низ карточки над точкой посадки
+    const float BottomAbovePlant = 0.25f; // минимальный зазор над землёй, плюс высота модели
     const float NearDistance = 1.5f;
     const float RefreshInterval = 0.25f;
 
@@ -69,7 +69,7 @@ public class PlantCard : MonoBehaviour
         _root.sizeDelta = new Vector2(Width, height);
         _root.pivot = new Vector2(0.5f, 0f);
         _root.anchorMin = _root.anchorMax = new Vector2(0.5f, 0f);
-        _root.localPosition = new Vector3(0f, BottomAbovePlant, 0f);
+        _root.localPosition = new Vector3(0f, LiftFor(plant), 0f);
         _root.localRotation = Quaternion.identity;
         _root.localScale = Vector3.one * Scale;
 
@@ -155,6 +155,11 @@ public class PlantCard : MonoBehaviour
 
     // ------------------------------------------------------------- данные
 
+    static float LiftFor(Plant plant)
+    {
+        return BottomAbovePlant + plant.ModelHeight * plant.VisualScale;
+    }
+
     void Update()
     {
         if (_canvas == null || _plant == null || _plant.Crop == null) return;
@@ -171,6 +176,12 @@ public class PlantCard : MonoBehaviour
 
         SetVisible(visible);
         if (!visible) return;
+
+        float lift = LiftFor(_plant);
+        if (Mathf.Abs(_root.localPosition.y - lift) > 0.01f)
+        {
+            _root.localPosition = new Vector3(0f, lift, 0f);
+        }
 
         _root.rotation = Quaternion.LookRotation(_root.position - cam.transform.position);
 

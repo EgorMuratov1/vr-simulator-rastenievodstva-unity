@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Дизайн-код: тёплый лоу-поли</title>
+<style>
+  :root{
+    --cream:#F3E3C2;
+    --paper:#FBF3E2;
+    --ink:#3B2A1C;
+    --muted:#7A6650;
+    --line:#E0CDA8;
+    --panel:#132924;
+    --mint:#B8DBC7;
+    --gold:#F5C24A;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; padding:32px 20px 64px;
+    background:radial-gradient(1200px 600px at 20% -10%, #FFF6E4, #EEDCBc 60%, #E6CFA6);
+    color:var(--ink);
+    font:15px/1.5 "Segoe UI", Roboto, Arial, sans-serif;
+  }
+  .wrap{max-width:1040px;margin:0 auto}
+  h1{font-size:32px;margin:0 0 6px;letter-spacing:-.4px}
+  .lead{color:var(--muted);margin:0 0 28px;max-width:720px}
+  h2{font-size:19px;margin:34px 0 12px}
+  .sub{color:var(--muted);font-size:13px;margin:-6px 0 14px}
+  .grid{display:grid;gap:10px}
+  .base{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
+  .swatch{
+    background:var(--paper);border:1px solid var(--line);border-radius:12px;overflow:hidden;
+    box-shadow:0 1px 2px rgba(80,50,20,.06)
+  }
+  .chip{height:64px}
+  .meta{padding:8px 10px 10px}
+  .meta b{display:block;font-size:13px;font-weight:600}
+  .meta code{font-size:12px;color:var(--muted)}
+  table{width:100%;border-collapse:collapse;background:var(--paper);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+  th,td{padding:8px 12px;text-align:left;border-bottom:1px solid var(--line);font-size:13px;vertical-align:middle}
+  tr:last-child td{border-bottom:0}
+  th{background:#F6EAD3;font-weight:600;color:#5A4630;font-size:12px;text-transform:uppercase;letter-spacing:.4px}
+  td code{font-size:12px;color:var(--muted)}
+  .dot{display:inline-block;width:14px;height:14px;border-radius:50%;margin-right:8px;vertical-align:-2px;border:1px solid rgba(0,0,0,.12)}
+  .crops{grid-template-columns:repeat(auto-fill,minmax(168px,1fr))}
+  .crop{
+    background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:12px;
+    display:flex;gap:12px;align-items:center
+  }
+  .fruit{
+    width:44px;height:44px;border-radius:50% 50% 46% 46%;flex:0 0 44px;
+    border:1px solid rgba(0,0,0,.15);position:relative
+  }
+  .fruit:after{
+    content:"";position:absolute;right:-5px;top:-4px;width:13px;height:9px;border-radius:50% 50% 40% 40%;
+    background:var(--leaf,#4E9138);transform:rotate(-18deg);border:1px solid rgba(0,0,0,.12)
+  }
+  .crop b{display:block;font-size:13.5px;font-weight:600;line-height:1.3}
+  .crop span{font-size:11.5px;color:var(--muted)}
+  .stars{color:var(--gold);letter-spacing:1px;font-size:12px}
+  .rules{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}
+  .rule{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+  .rule b{display:block;margin-bottom:4px;font-size:13.5px}
+  .rule span{font-size:12.5px;color:var(--muted)}
+  .panel{
+    background:var(--panel);color:#fff;border-radius:16px;padding:18px 20px;margin-top:10px;
+    display:flex;gap:18px;flex-wrap:wrap;align-items:center
+  }
+  .panel b{font-size:15px}
+  .panel .tag{background:rgba(1,1,1,.18);color:var(--mint);padding:6px 10px;border-radius:8px;font-size:12.5px}
+  .gold{color:var(--gold)}
+  footer{margin-top:40px;color:var(--muted);font-size:12.5px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <h1>Тёплый лоу-поли</h1>
+  <p class="lead">Дизайн-код проекта: тёплая деревянная теплица, округлые формы, сплошные заливки.
+     Все цвета ниже — единственные допустимые. Полные правила — в <code>ДИЗАЙН-КОД.md</code>.</p>
+
+  <h2>База</h2>
+  <div class="grid base">
+    <div class="swatch"><div class="chip" style="background:#C08B4F"></div><div class="meta"><b>Дерево светлое</b><code>#C08B4F</code></div></div>
+    <div class="swatch"><div class="chip" style="background:#B07A45"></div><div class="meta"><b>Дерево среднее</b><code>#B07A45</code></div></div>
+    <div class="swatch"><div class="chip" style="background:#8A5A34"></div><div class="meta"><b>Дерево тёмное</b><code>#8A5A34</code></div></div>
+    <div class="swatch"><div class="chip" style="background:#F3E3C2"></div><div class="meta"><b>Крем</b><code>#F3E3C2</code></div></div>
+    <div class="swatch"><div class="chip" style="background:#6E4526"></div><div class="meta"><b>Почва</b><code>#6E4526</code></div></div>
+    <div class="swatch"><div class="chip" style="background:#7F5330"></div><div class="meta"><b>Почва светлая</b><code>#7F5330</code></div></div>
+    <div class="swatch"><div class="chip" style="background:#8FA3AE"></div><div class="meta"><b>Металл синеватый</b><code>#8FA3AE</code></div></div>
+    <div class="swatch"><div class="chip" style="background:#66757D"></div><div class="meta"><b>Металл тёмный</b><code>#66757D</code></div></div>
+    <div class="swatch"><div class="chip" style="background:#CFE7E2"></div><div class="meta"><b>Стекло</b><code>#CFE7E2 · α 0,18</code></div></div>
+    <div class="swatch"><div class="chip" style="background:#4E9138"></div><div class="meta"><b>Листва тёмная</b><code>#4E9138</code></div></div>
+    <div class="swatch"><div class="chip" style="background:#6FBF4A"></div><div class="meta"><b>Листва светлая</b><code>#6FBF4A</code></div></div>
+    <div class="swatch"><div class="chip" style="background:#8FBE5E"></div><div class="meta"><b>Трава снаружи</b><code>#8FBE5E</code></div></div>
+    <div class="swatch"><div class="chip" style="background:#F5C24A"></div><div class="meta"><b>Акцент-золото</b><code>#F5C24A</code></div></div>
+    <div class="swatch"><div class="chip" style="background:#A9743F"></div><div class="meta"><b>Пол теплицы</b><code>#A9743F</code></div></div>
+    <div class="swatch"><div class="chip" style="background:#D9C38A"></div><div class="meta"><b>Бамбук</b><code>#D9C38A</code></div></div>
+    <div class="swatch"><div class="chip" style="background:#A9B0AF"></div><div class="meta"><b>Тёплый серый</b><code>#A9B0AF</code></div></div>
+  </div>
+
+  <h2>Типы грядок</h2>
+  <p class="sub">Общий каркас — дерево, различие задаёт рама и цветная метка.</p>
+  <table>
+    <tr><th>Тип</th><th>Рама</th><th>Метка</th></tr>
+    <tr><td>Открытая</td><td><span class="dot" style="background:#B07A45"></span><code>#B07A45</code></td><td><span class="dot" style="background:#A9684A"></span><code>#A9684A</code></td></tr>
+    <tr><td>Тепличная</td><td><span class="dot" style="background:#A9B0AF"></span><code>#A9B0AF</code></td><td><span class="dot" style="background:#6FB36B"></span><code>#6FB36B</code></td></tr>
+    <tr><td>Кустовая</td><td><span class="dot" style="background:#8A5A34"></span><code>#8A5A34</code></td><td><span class="dot" style="background:#A46BD6"></span><code>#A46BD6</code></td></tr>
+    <tr><td>Тропическая</td><td><span class="dot" style="background:#D9C38A"></span><code>#D9C38A</code></td><td><span class="dot" style="background:#E8A020"></span><code>#E8A020</code></td></tr>
+  </table>
+
+  <h2>Редкость</h2>
+  <table>
+    <tr><th>Тир</th><th>Цвет</th><th>Где</th></tr>
+    <tr><td>1★</td><td><span class="dot" style="background:#8FA6B2"></span><code>#8FA6B2</code></td><td>Коллекция, метки дешёвых семян</td></tr>
+    <tr><td>2★</td><td><span class="dot" style="background:#6FB36B"></span><code>#6FB36B</code></td><td>Коллекция</td></tr>
+    <tr><td>3★</td><td><span class="dot" style="background:#5B8FD6"></span><code>#5B8FD6</code></td><td>Коллекция</td></tr>
+    <tr><td>4★</td><td><span class="dot" style="background:#A46BD6"></span><code>#A46BD6</code></td><td>Коллекция</td></tr>
+    <tr><td>5★</td><td><span class="dot" style="background:#E8B23C"></span><code>#E8B23C</code></td><td>Коллекция, гача</td></tr>
+  </table>
+
+  <h2>Культуры</h2>
+  <p class="sub">Цвет плода не повторяется у соседних культур; форма важнее цвета. Звёзды — тир.</p>
+  <div class="grid crops">
+    <div class="crop" style="--leaf:#4E9138"><div class="fruit" style="background:#E0526B"></div><div><b>Редис</b><span>шарик + хвостик</span><div class="stars">★</div></div></div>
+    <div class="crop" style="--leaf:#4E9138"><div class="fruit" style="background:#E07B2E;border-radius:50% 50% 40% 40%"></div><div><b>Морковь</b><span>конус</span><div class="stars">★</div></div></div>
+    <div class="crop" style="--leaf:#4E9138"><div class="fruit" style="background:#C8A36B"></div><div><b>Картофель</b><span>клубень</span><div class="stars">★</div></div></div>
+    <div class="crop" style="--leaf:#5A8E3A"><div class="fruit" style="background:#8E3A5C"></div><div><b>Свёкла</b><span>шарик с хвостом</span><div class="stars">★</div></div></div>
+    <div class="crop" style="--leaf:#6FBF4A"><div class="fruit" style="background:#E3C77A"></div><div><b>Репчатый лук</b><span>луковица + перья</span><div class="stars">★</div></div></div>
+    <div class="crop" style="--leaf:#4E9138"><div class="fruit" style="background:#D8402C"></div><div><b>Помидор</b><span>шарик с чашечкой</span><div class="stars">★★</div></div></div>
+    <div class="crop" style="--leaf:#6FBF4A"><div class="fruit" style="background:#4E9138;border-radius:14px"></div><div><b>Огурец</b><span>цилиндр</span><div class="stars">★★</div></div></div>
+    <div class="crop" style="--leaf:#4E9138"><div class="fruit" style="background:#7FA84A;border-radius:14px"></div><div><b>Кабачок</b><span>вытянутый цилиндр</span><div class="stars">★★</div></div></div>
+    <div class="crop" style="--leaf:#4E9138"><div class="fruit" style="background:#5B3A6E;border-radius:50% 50% 42% 42%"></div><div><b>Баклажан</b><span>глянцевый овал</span><div class="stars">★★</div></div></div>
+    <div class="crop" style="--leaf:#6FBF4A"><div class="fruit" style="background:#A8CF8E"></div><div><b>Капуста</b><span>шар из листьев</span><div class="stars">★★</div></div></div>
+    <div class="crop" style="--leaf:#4E9138"><div class="fruit" style="background:#D93A48;border-radius:50% 50% 50% 50% / 42% 42% 58% 58%"></div><div><b>Клубника</b><span>сердечко</span><div class="stars">★★★</div></div></div>
+    <div class="crop" style="--leaf:#4E9138"><div class="fruit" style="background:#D9482C;border-radius:38%"></div><div><b>Болгарский перец</b><span>кубический овал</span><div class="stars">★★★</div></div></div>
+    <div class="crop" style="--leaf:#5A8E3A"><div class="fruit" style="background:#C22E52;border-radius:40%"></div><div><b>Малина</b><span>гроздь шариков</span><div class="stars">★★★</div></div></div>
+    <div class="crop" style="--leaf:#5A8E3A"><div class="fruit" style="background:#4A5FA8"></div><div><b>Голубика</b><span>гроздь мелких</span><div class="stars">★★★</div></div></div>
+    <div class="crop" style="--leaf:#5A8E3A"><div class="fruit" style="background:#6B4A8E;border-radius:50% 50% 58% 58% / 60% 60% 40% 40%"></div><div><b>Виноград</b><span>конус-гроздь</span><div class="stars">★★★</div></div></div>
+    <div class="crop" style="--leaf:#8FBE5E"><div class="fruit" style="background:#D9A02E;border-radius:16px"></div><div><b>Ананас</b><span>цилиндр + хохолок</span><div class="stars">★★★★</div></div></div>
+    <div class="crop" style="--leaf:#4E9138"><div class="fruit" style="background:#D94A7A;border-radius:50% 50% 44% 44%"></div><div><b>Питахайя</b><span>овал с чешуйками</span><div class="stars">★★★★</div></div></div>
+    <div class="crop" style="--leaf:#4E9138"><div class="fruit" style="background:#E8A020;border-radius:50% 50% 40% 40%"></div><div><b>Манго</b><span>овал с выступом</span><div class="stars">★★★★</div></div></div>
+    <div class="crop" style="--leaf:#5A8E3A"><div class="fruit" style="background:#B03030"></div><div><b>Гранат</b><span>шар с короной</span><div class="stars">★★★★</div></div></div>
+    <div class="crop" style="--leaf:#4E9138"><div class="fruit" style="background:#7A4A6B;border-radius:46% 46% 50% 50% / 40% 40% 60% 60%"></div><div><b>Инжир</b><span>груша</span><div class="stars">★★★★</div></div></div>
+    <div class="crop" style="--leaf:#5A8E3A"><div class="fruit" style="background:#3E8E4E"></div><div><b>Арбуз</b><span>шар, полосы</span><div class="stars">★★★★★</div></div></div>
+    <div class="crop" style="--leaf:#4E9138"><div class="fruit" style="background:#D9C46A"></div><div><b>Дыня</b><span>шар, кольца</span><div class="stars">★★★★★</div></div></div>
+  </div>
+
+  <h2>Материалы</h2>
+  <table>
+    <tr><th>Поверхность</th><th>Metallic</th><th>Smoothness</th><th>Примечание</th></tr>
+    <tr><td>Дерево</td><td>0</td><td>0,10</td><td>Без блика</td></tr>
+    <tr><td>Почва</td><td>0</td><td>0,05</td><td>Самая матовая</td></tr>
+    <tr><td>Листва</td><td>0</td><td>0,10</td><td>Два оттенка на куст</td></tr>
+    <tr><td>Плоды</td><td>0</td><td>0,15</td><td>Баклажан и перец — 0,35</td></tr>
+    <tr><td>Металл (лейка, бочка)</td><td>0,25</td><td>0,35</td><td>Крашеный, не хром</td></tr>
+    <tr><td>Сталь (секатор)</td><td>0,8</td><td>0,55</td><td>Единственный блеск</td></tr>
+    <tr><td>Стекло</td><td>0</td><td>0,60</td><td>α 0,18, Fade</td></tr>
+    <tr><td>Бумага</td><td>0</td><td>0,05</td><td>Крем, не белый</td></tr>
+    <tr><td>UI-панель</td><td>0</td><td>0</td><td>Без блика</td></tr>
+  </table>
+
+  <h2>Как выглядит UI</h2>
+  <div class="panel">
+    <b>Помидор</b>
+    <span class="tag">Теплица · 2★</span>
+    <span class="tag">Ур. 12 / 20</span>
+    <span class="gold">★ ★</span>
+    <span class="tag">Готово</span>
+  </div>
+
+  <h2>Правила</h2>
+  <div class="rules">
+    <div class="rule"><b>Силуэт важнее деталей</b><span>Модель читается чёрной заливкой с 1,5 м.</span></div>
+    <div class="rule"><b>Цвет — это заливка</b><span>Один материал — один цвет, без градиентов.</span></div>
+    <div class="rule"><b>Всё матовое</b><span>Блеск только у металла и стекла.</span></div>
+    <div class="rule"><b>Округлость</b><span>Толстые цилиндры, листья-диски, крупные плоды.</span></div>
+    <div class="rule"><b>Деталь не меньше 1,5 см</b><span>Мельче — сливается на расстоянии.</span></div>
+    <div class="rule"><b>Без текстур</b><span>Ни карт, ни нормалей, ни emission (кроме лампы).</span></div>
+  </div>
+
+  <footer>Палитра и правила: <code>ДИЗАЙН-КОД.md</code>. Планировка: <code>ПЛАН-ТЕПЛИЦЫ.html</code>. Карточка: <code>КАРТОЧКА-РАСТЕНИЯ.html</code>.</footer>
+</div>
+</body>
+</html>

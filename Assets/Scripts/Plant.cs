@@ -20,12 +20,8 @@ public class Plant : MonoBehaviour
     public float MaxWater = 1f;
     public float StartWater = 0.3f;
     public float WaterDrainPerSecond = 0.004f;
-    [Tooltip("Максимальный размер куста: верх растения ≈ 0,75 × MaxSize над грядкой")]
+    [Tooltip("Масштаб модели при полном росте: 0,5 — помидор около 0,6 м")]
     public float MaxSize = 0.5f;
-
-    [Header("Цвет")]
-    public Color DryColor = new Color(0.45f, 0.32f, 0.12f);
-    public Color RipeColor = new Color(0.28f, 0.80f, 0.22f);
 
     public CropInfo Crop { get; private set; }
     public PlantStats Stats { get; private set; }
@@ -38,11 +34,17 @@ public class Plant : MonoBehaviour
     public bool IsRipe => Level >= MaxLevel && !NeedsCare;
     public float Progress => _progress;
 
+    /// <summary>Текущий масштаб модели растения (0..MaxSize).</summary>
+    public float VisualScale => _visual != null ? _visual.localScale.y : 0f;
+
+    /// <summary>Высота модели при масштабе 1, в юнитах.</summary>
+    public float ModelHeight => _model != null ? _model.Height : 0.5f;
+
     readonly List<CareAction> _pending = new List<CareAction>();
     float _progress;
 
     Transform _visual;
-    Material _leafMaterial;
+    CropModel _model;
     PlantCard _card;
 
     void Awake()
@@ -53,8 +55,8 @@ public class Plant : MonoBehaviour
         capsule.radius = 0.18f;
         capsule.isTrigger = false;
 
-        BuildVisual();
-        ApplyVisual();
+        _visual = new GameObject("Visual").transform;
+        _visual.SetParent(transform, false);
     }
 
     public void Setup(CropInfo crop)
@@ -63,6 +65,7 @@ public class Plant : MonoBehaviour
         Stats = PlantStats.Create(crop.Tier);
         Water = StartWater;
         HarvestInput.EnsureExists();
+        BuildModel();
         ApplyVisual();
         EnsureCard();
     }
@@ -92,6 +95,7 @@ public class Plant : MonoBehaviour
 
         HarvestInput.EnsureExists();
         RefreshStage();
+        BuildModel();
         ApplyVisual();
         EnsureCard();
     }
@@ -270,35 +274,10 @@ public class Plant : MonoBehaviour
 
     // ---------- внешний вид ----------
 
-    void BuildVisual()
+    void BuildModel()
     {
-        _visual = new GameObject("Visual").transform;
-        _visual.SetParent(transform, false);
-
-        _leafMaterial = CreateMaterial(RipeColor);
-
-        var stem = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-        stem.name = "Stem";
-        RemoveCollider(stem);
-        stem.transform.SetParent(_visual, false);
-        stem.transform.localPosition = new Vector3(0f, 0.5f, 0f);
-        stem.transform.localScale = new Vector3(0.05f, 0.5f, 0.05f);
-        stem.GetComponent<Renderer>().sharedMaterial = CreateMaterial(new Color(0.34f, 0.52f, 0.14f));
-
-        for (int i = 0; i < 4; i++)
-        {
-            var leaf = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-            leaf.name = "Leaf" + i;
-            RemoveCollider(leaf);
-            leaf.transform.SetParent(_visual, false);
-            float angle = i * 90f * Mathf.Deg2Rad;
-            leaf.transform.localPosition = new Vector3(
-                Mathf.Cos(angle) * 0.17f,
-                0.55f + i * 0.09f,
-                Mathf.Sin(angle) * 0.17f);
-            leaf.transform.localScale = new Vector3(0.28f, 0.16f, 0.28f);
-            leaf.GetComponent<Renderer>().sharedMaterial = _leafMaterial;
-        }
+        if (Crop == null || _visual == null || _model != null) return;
+        _model = CropModel.Build(_visual, Crop);
     }
 
     void ApplyVisual()
@@ -306,35 +285,14 @@ public class Plant : MonoBehaviour
         if (_visual == null) return;
 
         float growth = Level / (float)MaxLevel;
-        float scale = Mathf.Lerp(0.25f, MaxSize, growth);
+        float scale = Mathf.Lerp(0.3f, MaxSize, growth);
         _visual.localScale = new Vector3(scale, scale, scale);
 
-        if (_leafMaterial != null)
+        if (_model != null)
         {
             float health = Mathf.Clamp01(Water * 2f) * 0.5f + growth * 0.5f;
-            SetColor(_leafMaterial, Color.Lerp(DryColor, RipeColor, Mathf.Clamp01(health)));
+            _model.Apply(CurrentStage, health);
         }
-    }
-
-    static void RemoveCollider(GameObject go)
-    {
-        var col = go.GetComponent<Collider>();
-        if (col != null) Object.Destroy(col);
-    }
-
-    static Material CreateMaterial(Color color)
-    {
-        Shader shader = Shader.Find("Standard");
-        if (shader == null) shader = Shader.Find("Universal Render Pipeline/Lit");
-        var mat = new Material(shader);
-        SetColor(mat, color);
-        return mat;
-    }
-
-    static void SetColor(Material mat, Color color)
-    {
-        if (mat.HasProperty("_Color")) mat.SetColor("_Color", color);
-        if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", color);
     }
 
     /// <summary>Создать новое растение в указанной точке. Затем вызвать Setup или Restore.</summary>
