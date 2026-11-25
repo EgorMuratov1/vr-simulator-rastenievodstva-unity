@@ -5,7 +5,6 @@ using UnityEngine;
 /// <summary>Пишет названия культур на пакетиках в открытой сцене (без запуска Play).</summary>
 public static class SeedLabelSetup
 {
-    [MenuItem("VR Симулятор/11. Подписи на пакетиках")]
     public static void Apply()
     {
         var packets = Object.FindObjectsByType<SeedPacket>(FindObjectsSortMode.None);

@@ -17,6 +17,40 @@ public class SeedPacket : MonoBehaviour
     static Sprite _star;
     Transform _label;
 
+    public static SeedPacket LoadPrefab(string cropName)
+    {
+        string assetName;
+        switch (cropName)
+        {
+            case "Помидор": assetName = "Tomato"; break;
+            case "Морковь": assetName = "Carrot"; break;
+            case "Баклажан": assetName = "Eggplant"; break;
+            case "Редис": assetName = "Radish"; break;
+            case "Картофель": assetName = "Potato"; break;
+            case "Свёкла": assetName = "Beet"; break;
+            case "Репчатый лук": assetName = "Onion"; break;
+            case "Огурец": assetName = "Cucumber"; break;
+            case "Кабачок": assetName = "Zucchini"; break;
+            case "Капуста белокочанная": assetName = "Cabbage"; break;
+            case "Клубника": assetName = "Strawberry"; break;
+            case "Болгарский перец": assetName = "BellPepper"; break;
+            case "Малина": assetName = "Raspberry"; break;
+            case "Голубика": assetName = "Blueberry"; break;
+            case "Виноград": assetName = "Grapes"; break;
+            case "Ананас": assetName = "Pineapple"; break;
+            case "Питахайя": assetName = "DragonFruit"; break;
+            case "Манго": assetName = "Mango"; break;
+            case "Гранат": assetName = "Pomegranate"; break;
+            case "Инжир": assetName = "Fig"; break;
+            case "Арбуз": assetName = "Watermelon"; break;
+            case "Дыня": assetName = "Melon"; break;
+            default: return null;
+        }
+
+        var asset = Resources.Load<GameObject>("SeedPackets/" + assetName);
+        return asset != null ? asset.GetComponent<SeedPacket>() : null;
+    }
+
     void Start()
     {
         BuildLabels();

@@ -19,7 +19,6 @@ public static class ControllerHandsSetup
     const string HandObjectName = "Controller Hand Visual";
     const string ControllerModelName = "UniversalController";
 
-    [MenuItem("VR Симулятор/3. Руки вместо контроллеров", false, 102)]
     public static void Setup()
     {
         AssetDatabase.Refresh();

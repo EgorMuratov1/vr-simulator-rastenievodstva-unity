@@ -39,7 +39,7 @@ public static class CropCatalog
         new CropInfo("Свёкла", 1, BedType.Open, 12, 4),
         new CropInfo("Репчатый лук", 1, BedType.Open, 10, 4),
 
-        new CropInfo("Помидор", 2, BedType.Greenhouse, 25, 5),
+        new CropInfo("Помидор", 2, BedType.Greenhouse, 25, 4),
         new CropInfo("Огурец", 2, BedType.Greenhouse, 24, 5),
         new CropInfo("Кабачок", 2, BedType.Open, 26, 5),
         new CropInfo("Баклажан", 2, BedType.Greenhouse, 28, 5),

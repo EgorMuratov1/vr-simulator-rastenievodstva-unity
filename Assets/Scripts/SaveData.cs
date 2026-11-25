@@ -15,6 +15,7 @@ public class RollSave
 public class PlantSave
 {
     public int slot;
+    public List<int> pickedSlots = new List<int>();
     public string crop;
     public int level;
     public float progress;
@@ -59,12 +60,34 @@ public class FruitSave
 }
 
 [Serializable]
+public class HopperFruitSave : FruitSave
+{
+    public bool compactHopper;
+    public Vector3 position;
+    public Quaternion rotation;
+}
+
+[Serializable]
+public class ScaleFruitSave : FruitSave
+{
+    public Vector3 position;
+    public Quaternion rotation;
+}
+
+[Serializable]
 public class ShopSave
 {
     public int week = -1;
     public List<CountSave> bought = new List<CountSave>();
     public List<string> packets = new List<string>();
     public bool extractorOwned;
+    public float extractorTurn;
+    public float extractorCrushed;
+    public List<HopperFruitSave> hopper = new List<HopperFruitSave>();
+    public List<string> extractorQueue = new List<string>();
+    public string extractorOutputCrop; // Older saves stored a single crop for the whole batch.
+    public int extractorPacketsWaiting;
+    public List<ScaleFruitSave> scalePan = new List<ScaleFruitSave>();
     public List<FruitSave> fruits = new List<FruitSave>();
     public List<CountSave> extractorStock = new List<CountSave>();
 }
@@ -88,3 +111,4 @@ public static class SaveFile
         return File.Exists(path) ? JsonUtility.FromJson<SaveData>(File.ReadAllText(path)) : null;
     }
 }
+

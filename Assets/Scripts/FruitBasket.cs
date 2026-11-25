@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
@@ -25,14 +26,81 @@ public class FruitBasket : MonoBehaviour
                && local.y < TopY;
     }
 
-    /// <summary>Точка внутри корзинки; index разводит плоды по высоте, чтобы они не появлялись друг в друге.</summary>
-    public Vector3 RandomPointInside(int index = 0)
-    {
-        var local = new Vector3(
-            Random.Range(-InnerX, InnerX) * 0.75f,
-            0.08f + index * 0.04f,
-            Random.Range(-InnerZ, InnerZ) * 0.75f);
+    readonly Queue<FruitSave> waiting = new Queue<FruitSave>();
+    float nextAttempt;
 
-        return transform.TransformPoint(local);
+    public void Store(CropInfo crop, int price)
+    {
+        waiting.Enqueue(new FruitSave { crop = crop.Name, price = price });
+        if (waiting.Count == 1) FillFreeSpots();
+    }
+
+    public void SaveWaiting(List<FruitSave> destination)
+    {
+        destination.AddRange(waiting);
+    }
+
+    void Update()
+    {
+        if (waiting.Count > 0 && Time.unscaledTime >= nextAttempt) FillFreeSpots();
+    }
+
+    void FillFreeSpots()
+    {
+        nextAttempt = Time.unscaledTime + 0.4f;
+        while (waiting.Count > 0)
+        {
+            var item = waiting.Peek();
+            var crop = CropCatalog.Find(item.crop);
+            Physics.SyncTransforms();
+            if (!TryPlace(Fruit.SizeFor(crop), out var position)) return;
+            Fruit.Spawn(crop, item.price, position, transform.rotation);
+            waiting.Dequeue();
+        }
+    }
+
+    bool TryPlace(Vector3 size, out Vector3 position)
+    {
+        const float gap = 0.008f;
+        var scale = transform.lossyScale;
+        var width = InnerX * 2f * Mathf.Abs(scale.x);
+        var depth = InnerZ * 2f * Mathf.Abs(scale.z);
+        var height = (TopY - FloorY) * Mathf.Abs(scale.y);
+        var pitch = size + Vector3.one * gap;
+        int columns = Mathf.FloorToInt(width / pitch.x);
+        int rows = Mathf.FloorToInt(depth / pitch.z);
+        int layers = Mathf.FloorToInt(height / pitch.y);
+        var bottom = transform.TransformPoint(Vector3.up * FloorY);
+        var rotation = transform.rotation;
+
+        for (int layer = 0; layer < layers; layer++)
+        for (int row = 0; row < rows; row++)
+        for (int col = 0; col < columns; col++)
+        {
+            var offset = new Vector3((col - (columns - 1) * 0.5f) * pitch.x,
+                size.y * 0.5f + gap * 0.5f + layer * pitch.y,
+                (row - (rows - 1) * 0.5f) * pitch.z);
+            position = bottom + rotation * offset;
+            if (Physics.CheckBox(position, size * 0.5f + Vector3.one * 0.001f,
+                rotation, ~0, QueryTriggerInteraction.Ignore)) continue;
+            if (layer == 0) return true;
+
+            if (HasSupport(position, size, size.y * 0.5f + (layer + 1) * gap)) return true;
+        }
+        position = default;
+        return false;
+    }
+
+    bool HasSupport(Vector3 center, Vector3 size, float distance)
+    {
+        // A single point near the edge of another fruit is not a stable foundation.
+        for (int x = -1; x <= 1; x += 2)
+        for (int z = -1; z <= 1; z += 2)
+        {
+            var point = center + transform.rotation * new Vector3(x * size.x * 0.34f, 0f, z * size.z * 0.34f);
+            if (!Physics.Raycast(point, -transform.up, out var hit, distance, ~0, QueryTriggerInteraction.Ignore)
+                || hit.collider.GetComponentInParent<Fruit>() == null) return false;
+        }
+        return true;
     }
 }

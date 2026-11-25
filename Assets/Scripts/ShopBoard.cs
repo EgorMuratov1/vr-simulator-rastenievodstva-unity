@@ -51,12 +51,35 @@ public class ShopBoard : MonoBehaviour
         return tier == 1 ? 8 : 20;
     }
 
+    static readonly string[] SeedOffers = { "Помидор", "Огурец", "Баклажан", "Редис", "Морковь", "Репчатый лук", "Капуста белокочанная", "Картофель" };
+
     public static bool Sells(CropInfo crop)
     {
-        return crop.Tier <= 2;
+        return crop != null && Array.IndexOf(SeedOffers, crop.Name) >= 0;
     }
 
-    public Vector3 SpawnPoint => transform.TransformPoint(new Vector3(0f, -0.45f, -0.3f));
+    // Centre of the collection shelf's top, in shop coordinates.
+    static readonly Vector3 ShelfTop = new Vector3(-0.70f, -0.73f, -0.18f);
+    public Vector3 SpawnPoint => transform.TransformPoint(ShelfTop + Vector3.up * 0.01f);
+
+    Vector3 FreeShelfPosition(Vector3 packetSize)
+    {
+        // Include packets bought or restored earlier in this same frame.
+        Physics.SyncTransforms();
+        var clearance = packetSize * 0.5f + Vector3.one * 0.001f;
+        for (int layer = 0; ; layer++)
+        {
+            for (int slot = 0; slot < 6; slot++)
+            {
+                var offset = new Vector3((slot % 3 - 1) * 0.115f,
+                    clearance.y + 0.001f + layer * (packetSize.y + 0.005f),
+                    (slot / 3 - 0.5f) * 0.15f);
+                var position = transform.TransformPoint(ShelfTop + offset);
+                if (!Physics.CheckBox(position, clearance, transform.rotation, ~0, QueryTriggerInteraction.Ignore))
+                    return position;
+            }
+        }
+    }
 
     void Awake()
     {
@@ -81,13 +104,26 @@ public class ShopBoard : MonoBehaviour
         }
     }
 
-    public SeedPacket SpawnPacket(string cropName, bool consumable)
+    public SeedPacket SpawnPacket(string cropName, bool consumable, Transform outlet = null)
     {
+        var prefab = SeedPacket.LoadPrefab(cropName);
+        if (prefab != null)
+        {
+            var size = prefab.GetComponent<BoxCollider>().size;
+            var position = outlet != null ? outlet.position : FreeShelfPosition(size);
+            var packet = Instantiate(prefab, position, outlet != null ? outlet.rotation : transform.rotation);
+            packet.GetComponent<Rigidbody>().collisionDetectionMode = CollisionDetectionMode.ContinuousSpeculative;
+            packet.name = "Пакетик: " + cropName;
+            packet.Consumable = consumable;
+            return packet;
+        }
+
         var packetSize = new Vector3(0.08f, 0.12f, 0.02f);
 
         // корень с единичным масштабом, чтобы подпись над пакетиком поворачивалась без искажений
         var go = new GameObject("Пакетик: " + cropName);
-        go.transform.position = SpawnPoint;
+        go.transform.SetPositionAndRotation(outlet != null ? outlet.position : FreeShelfPosition(packetSize),
+            outlet != null ? outlet.rotation : transform.rotation);
 
         var body = GameObject.CreatePrimitive(PrimitiveType.Cube);
         body.name = "Корпус";
@@ -100,6 +136,7 @@ public class ShopBoard : MonoBehaviour
         box.size = packetSize;
 
         var rb = go.AddComponent<Rigidbody>();
+        rb.collisionDetectionMode = CollisionDetectionMode.ContinuousSpeculative;
         rb.mass = 0.1f;
         rb.angularDamping = 4f;
 
@@ -126,14 +163,23 @@ public class ShopBoard : MonoBehaviour
             if (seed.Consumable) save.packets.Add(seed.CropName);
         }
 
+        var extractor = FindExtractor();
+        var scale = UnityEngine.Object.FindAnyObjectByType<SaleCrate>();
+        FruitBasket.Find()?.SaveWaiting(save.fruits);
         foreach (var fruit in UnityEngine.Object.FindObjectsByType<Fruit>(FindObjectsSortMode.None))
         {
-            if (!fruit.Used) save.fruits.Add(new FruitSave { crop = fruit.CropName, price = fruit.Price });
+            if (fruit.Used || (extractor != null && extractor.IsInHopper(fruit))) continue;
+            if (scale != null && scale.IsOnPan(fruit)) save.scalePan.Add(scale.SaveFruit(fruit));
+            else save.fruits.Add(new FruitSave { crop = fruit.CropName, price = fruit.Price });
         }
 
-        var extractor = FindExtractor();
         if (extractor != null)
         {
+            extractor.SaveHopper(save.hopper);
+            // Keep the original save scale: 360 degrees represents a complete batch.
+            save.extractorTurn = extractor.TurnDegrees / SeedExtractor.TurnsPerBatch;
+            save.extractorCrushed = extractor.Crushed;
+            save.extractorQueue.AddRange(extractor.OutputQueue);
             foreach (var pair in extractor.Stock)
             {
                 if (pair.Value > 0) save.extractorStock.Add(new CountSave { name = pair.Key, count = pair.Value });
@@ -157,15 +203,25 @@ public class ShopBoard : MonoBehaviour
 
         // плоды, которые были в корзинке или в руке, возвращаются в корзинку
         var basket = FruitBasket.Find();
-        int index = 0;
+        var scale = UnityEngine.Object.FindAnyObjectByType<SaleCrate>();
+        if (save.scalePan != null)
+        {
+            foreach (var item in save.scalePan)
+            {
+                var crop = CropCatalog.Find(item.crop);
+                if (crop == null) continue;
+                if (scale != null) scale.RestoreFruit(crop, item.price, item.position, item.rotation);
+                else if (basket != null) basket.Store(crop, item.price);
+                else Fruit.Spawn(crop, item.price, SpawnPoint);
+            }
+        }
         foreach (var fruit in save.fruits)
         {
             var crop = CropCatalog.Find(fruit.crop);
             if (crop == null) continue;
 
-            Vector3 position = basket != null ? basket.RandomPointInside(index) : SpawnPoint;
-            Fruit.Spawn(crop, fruit.price, position);
-            index++;
+            if (basket != null) basket.Store(crop, fruit.price);
+            else Fruit.Spawn(crop, fruit.price, SpawnPoint);
         }
 
         var extractor = FindExtractor();
@@ -173,6 +229,8 @@ public class ShopBoard : MonoBehaviour
         {
             extractor.ClearStock();
             foreach (var entry in save.extractorStock) extractor.LoadStock(entry.name, entry.count);
+            extractor.RestoreBatch(save.extractorTurn, save.extractorCrushed, save.extractorOutputCrop, save.extractorPacketsWaiting, save.extractorQueue);
+            extractor.RestoreHopper(save.hopper);
         }
     }
 
@@ -265,75 +323,77 @@ public class ShopBoard : MonoBehaviour
 
     void BuildBoard()
     {
-        var back = GameObject.CreatePrimitive(PrimitiveType.Cube);
-        back.name = "Доска";
-        back.transform.SetParent(transform, false);
-        back.transform.localPosition = new Vector3(0f, 0.05f, 0.03f);
-        back.transform.localScale = new Vector3(1.15f, 0.95f, 0.02f);
-        UnityEngine.Object.Destroy(back.GetComponent<Collider>());
-        back.GetComponent<Renderer>().sharedMaterial = MakeMaterial(new Color(0.12f, 0.12f, 0.14f));
-
-        var rows = new int[3];
-        foreach (var crop in CropCatalog.All)
+        var stand = FindStand("ShopStand", Vector3.zero);
+        stand.Find("PrintedPrices").gameObject.SetActive(false);
+        for (int i = 0; i < SeedOffers.Length; i++)
         {
-            if (!Sells(crop)) continue;
-
-            int column = crop.Tier - 1;
-            int row = rows[crop.Tier]++;
-            var position = new Vector3(column == 0 ? -0.27f : 0.27f, 0.36f - row * 0.075f, 0f);
-
-            var button = CreateButton(crop.Name, position, new Vector2(0.5f, 0.06f), () => BuySeed(crop));
-            button.Text = () => crop.Name + " · " + SeedPrice(crop.Tier) + " мон. · " + Remaining(crop.Name) + "/" + WeeklySeedLimit;
+            var crop = CropCatalog.Find(SeedOffers[i]);
+            var key = BindKey(stand, i, () => BuySeed(crop));
+            var price = BoardText(key.transform, "Цена", new Vector3(0.05f, 0f, -0.006f), 0.010f);
+            price.text = SeedPrice(crop.Tier).ToString();
+            key.Label = BoardText(key.transform, "Остаток", new Vector3(0.05f, -0.057f, -0.006f), 0.0032f);
+            key.Text = () => Remaining(crop.Name) + "/" + WeeklySeedLimit;
+            _buttons.Add(key);
         }
 
-        for (int i = 0; i < Bags.Length; i++)
+        var upgrades = FindStand("UpgradeStand", Vector3.left * 1.4f);
+        upgrades.Find("PrintedCaptions").gameObject.SetActive(false);
+        int slot = 0;
+        void AddUpgrade(Action action, Func<string> caption)
         {
-            var bag = Bags[i];
-            var position = new Vector3(-0.36f + i * 0.36f, -0.14f, 0f);
-
-            var button = CreateButton("Мешок " + bag.Name, position, new Vector2(0.34f, 0.09f), () => BuyBag(bag));
-            button.Text = () => "Мешок " + bag.Name + "\n" + bag.Crystals + " крист → " + bag.Coins + " мон";
+            var key = BindKey(upgrades, slot++, action);
+            key.Label = BoardText(key.transform, "Подпись", new Vector3(0f, 0f, -0.006f), 0.0045f);
+            key.Text = caption;
+            _buttons.Add(key);
         }
-
-        var extractorButton = CreateButton("Экстрактор", new Vector3(0f, -0.27f, 0f), new Vector2(0.4f, 0.06f), BuyExtractor);
-        extractorButton.Text = () => _extractorOwned ? "Экстрактор куплен" : "Экстрактор · " + ExtractorPrice + " мон.";
-
+        foreach (var bag in Bags)
+            AddUpgrade(() => BuyBag(bag), () => "Мешок: " + bag.Name + "\n" + bag.Crystals + " крист. → " + bag.Coins + " мон.");
+        AddUpgrade(BuyExtractor, () => _extractorOwned ? "Экстрактор куплен" : "Экстрактор\n" + ExtractorPrice + " мон.");
         if (TestMode)
-        {
-            CreateButton("Тест", new Vector3(0f, -0.36f, 0f), new Vector2(0.4f, 0.06f), () =>
+            AddUpgrade(() =>
             {
                 if (GardenManager.Instance == null) return;
                 GardenManager.Instance.AddCrystals(500);
                 GameSaver.RequestSave();
-            }).Text = () => "Тест: +500 кристаллов";
-        }
+            }, () => "Тест: +500 кристаллов");
     }
 
-    ShopButton CreateButton(string name, Vector3 localPosition, Vector2 size, Action onPress)
+    Transform FindStand(string standName, Vector3 offset)
     {
-        var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
-        go.name = "Кнопка: " + name;
-        go.transform.SetParent(transform, false);
-        go.transform.localPosition = localPosition + new Vector3(0f, 0f, -0.02f);
-        go.transform.localScale = new Vector3(size.x, size.y, 0.02f);
-        go.GetComponent<Renderer>().sharedMaterial = MakeMaterial(new Color(0.25f, 0.45f, 0.3f));
+        var existing = transform.Find(standName);
+        if (existing != null) return existing;
+        var prefab = Resources.Load<GameObject>("Shop/" + standName);
+        var stand = Instantiate(prefab, transform, false);
+        stand.name = standName;
+        stand.transform.localPosition = offset;
+        return stand.transform;
+    }
 
-        var labelObject = new GameObject("Надпись: " + name);
-        labelObject.transform.SetParent(transform, false);
-        labelObject.transform.localPosition = localPosition + new Vector3(0f, 0f, -0.035f);
+    static ShopButton BindKey(Transform stand, int index, Action action)
+    {
+        var go = stand.Find("Key" + index).gameObject;
+        go.SetActive(true);
+        go.AddComponent<BoxCollider>().size = new Vector3(0.378f, 0.189f, 0.015f);
+        var button = go.AddComponent<ShopButton>();
+        button.OnPress = action;
+        return button;
+    }
 
-        var label = labelObject.AddComponent<TextMesh>();
-        label.characterSize = 0.0055f;
+    static TextMesh BoardText(Transform parent, string name, Vector3 position, float size)
+    {
+        var go = new GameObject(name);
+        go.transform.SetParent(parent, false);
+        go.transform.localPosition = position;
+        var label = go.AddComponent<TextMesh>();
+        var font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        label.font = font;
+        go.GetComponent<MeshRenderer>().sharedMaterial = font.material;
         label.fontSize = 64;
+        label.characterSize = size;
         label.anchor = TextAnchor.MiddleCenter;
         label.alignment = TextAlignment.Center;
-        label.color = Color.white;
-
-        var button = go.AddComponent<ShopButton>();
-        button.Label = label;
-        button.OnPress = onPress;
-        _buttons.Add(button);
-        return button;
+        label.color = new Color(0.24f, 0.13f, 0.06f);
+        return label;
     }
 
     static Material PacketMaterial()
@@ -353,3 +413,4 @@ public class ShopBoard : MonoBehaviour
         return mat;
     }
 }
+

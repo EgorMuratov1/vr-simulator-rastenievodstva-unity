@@ -89,6 +89,11 @@ public class CropModel : MonoBehaviour
     MaterialPropertyBlock _block;
 
     Material _leafDark, _leafLight, _stem, _wood, _fruitRipe, _unripe, _gold;
+    bool _tomato;
+    GameObject _stageObject;
+    Plant.Stage _stage;
+    int _lastFruitCount = -1;
+    public bool HandHarvestReady { get; private set; }
     float _lastHealth = -1f;
 
     /// <summary>Высота модели при масштабе 1, в юнитах. Нужна карточке растения.</summary>
@@ -129,8 +134,9 @@ public class CropModel : MonoBehaviour
                 BuildCarrot();
                 break;
             case "Помидор":
-                Height = 1.20f;
-                BuildTomato();
+                Height = 1.02f;
+                _tomato = true;
+                ApplyTomatoStage(Plant.Stage.Seed, crop.FruitBase);
                 break;
             case "Баклажан":
                 Height = 1.00f;
@@ -146,8 +152,13 @@ public class CropModel : MonoBehaviour
     // ------------------------------------------------------------- стадии
 
     /// <summary>Показать стадию роста и здоровье (0 — сухое, 1 — зелёное).</summary>
-    public void Apply(Plant.Stage stage, float health)
+    public void Apply(Plant.Stage stage, float health, int fruitCount = int.MaxValue)
     {
+        if (_tomato)
+        {
+            ApplyTomatoStage(stage, fruitCount == int.MaxValue ? 4 : fruitCount);
+            return;
+        }
         int leaves = LeafCount(stage);
         for (int i = 0; i < _leaves.Count; i++)
         {
@@ -160,8 +171,9 @@ public class CropModel : MonoBehaviour
         for (int i = 0; i < _fruits.Count; i++)
         {
             var fruit = _fruits[i];
-            fruit.Root.gameObject.SetActive(growFruit);
-            if (!growFruit) continue;
+            bool visible = growFruit && i < fruitCount;
+            fruit.Root.gameObject.SetActive(visible);
+            if (!visible) continue;
 
             fruit.Root.localScale = ripe ? fruit.Scale : fruit.Scale * 0.65f;
             fruit.Renderer.sharedMaterial = ripe ? _fruitRipe : _unripe;
@@ -254,40 +266,60 @@ public class CropModel : MonoBehaviour
         }
     }
 
-    /// <summary>Помидор: стебель с опорой, три яруса листьев и красные плоды.</summary>
-    void BuildTomato()
+    void ApplyTomatoStage(Plant.Stage stage, int count)
     {
-        Part(transform, "Стебель", PrimitiveType.Cylinder, new Vector3(0f, 0.55f, 0f),
-            new Vector3(0.05f, 0.55f, 0.05f), Quaternion.identity, _stem);
-        Part(transform, "Опора", PrimitiveType.Cylinder, new Vector3(0.13f, 0.55f, 0.11f),
-            new Vector3(0.03f, 0.55f, 0.03f), Quaternion.identity, _wood);
-
-        float[] heights = { 0.32f, 0.58f, 0.82f };
-        float[] radius = { 0.15f, 0.13f, 0.11f };
-        float[] length = { 0.30f, 0.26f, 0.22f };
-        float[] width = { 0.17f, 0.15f, 0.13f };
-        float[] offset = { 0f, 45f, 22f };
-
-        for (int tier = 0; tier < 3; tier++)
+        if (_stageObject == null || stage != _stage)
         {
-            for (int i = 0; i < 4; i++)
+            if (_stageObject != null)
             {
-                float angle = offset[tier] + i * 90f;
-                Vector3 pos = new Vector3(Mathf.Cos(angle * Mathf.Deg2Rad) * radius[tier],
-                                          heights[tier],
-                                          Mathf.Sin(angle * Mathf.Deg2Rad) * radius[tier]);
-                Leaf(pos, angle, 18f + (i % 2) * 7f, length[tier], width[tier], (i + tier) % 2 == 0);
+                _stageObject.SetActive(false);
+                Remove(_stageObject);
             }
+            _fruits.Clear();
+            _stage = stage;
+            _stageObject = Instantiate(Resources.Load<GameObject>("TomatoStages/" + stage), transform, false);
+            for (int i = 1; i <= 6; i++)
+            {
+                var fruit = _stageObject.transform.Find("Fruit" + i);
+                if (fruit == null) break;
+                RegisterFruit(fruit, fruit.localScale);
+            }
+            _lastFruitCount = -1;
         }
+        if (count == _lastFruitCount) return;
+        _lastFruitCount = count;
+        for (int i = 0; i < _fruits.Count; i++)
+        {
+            _fruits[i].Root.gameObject.SetActive(i < count);
+            _stageObject.transform.Find("Pedicel" + (i + 1)).gameObject.SetActive(i < count);
+        }
+    }
 
-        FruitSphere(new Vector3(0.14f, 0.34f, 0.03f), new Vector3(0.12f, 0.11f, 0.12f), Quaternion.identity, true);
-        FruitSphere(new Vector3(-0.13f, 0.45f, 0.07f), new Vector3(0.12f, 0.11f, 0.12f), Quaternion.identity, true);
-        FruitSphere(new Vector3(0.05f, 0.56f, -0.13f), new Vector3(0.12f, 0.11f, 0.12f), Quaternion.identity, true);
-        FruitSphere(new Vector3(-0.07f, 0.67f, 0.10f), new Vector3(0.12f, 0.11f, 0.12f), Quaternion.identity, true);
+    public void PrepareHandHarvest(Plant plant, int count)
+    {
+        if (HandHarvestReady || _fruits.Count == 0) return;
+        HandHarvestReady = true;
+        bool rootCrop = plant.Crop.Name == "Морковь" || plant.Crop.Name == "Редис";
+        int sockets = rootCrop ? 1 : _fruits.Count;
+        if (rootCrop)
+            _fruits[1].Root.SetParent(_fruits[0].Root, true);
 
-        Flower(new Vector3(0.09f, 0.72f, 0.06f), 0.07f);
-        Flower(new Vector3(-0.08f, 0.80f, -0.05f), 0.06f);
-        Flower(new Vector3(0.02f, 0.88f, 0.08f), 0.06f);
+        for (int slot = 0; slot < count; slot++)
+        {
+            if (!plant.CanPick(slot)) continue;
+            Transform source = _fruits[slot % sockets].Root;
+            Vector3 position = source.position;
+            if (count > sockets)
+            {
+                // Distribute the crop around its stem, keeping the first authored socket height.
+                float angle = slot * (360f / count) * Mathf.Deg2Rad;
+                float radius = Mathf.Max(0.14f, count * 0.027f);
+                position = transform.TransformPoint(new Vector3(Mathf.Cos(angle) * radius,
+                    source.localPosition.y, Mathf.Sin(angle) * radius));
+            }
+            PickableFruit.Attach(plant, slot, source, position);
+        }
+        foreach (var fruit in _fruits) fruit.Root.gameObject.SetActive(false);
     }
 
     /// <summary>Баклажан: широкие листья и два глянцевых фиолетовых плода.</summary>

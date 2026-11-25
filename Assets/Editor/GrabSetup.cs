@@ -16,7 +16,6 @@ public static class GrabSetup
         grab.matchAttachRotation = true;
     }
 
-    [MenuItem("VR Симулятор/10. Захват предметов за любую точку")]
     public static void ApplyToScene()
     {
         var grabs = Object.FindObjectsByType<XRGrabInteractable>(FindObjectsSortMode.None);

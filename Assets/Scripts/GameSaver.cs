@@ -90,7 +90,7 @@ public class GameSaver : MonoBehaviour
             var bedSave = new BedSave { name = bed.name };
             foreach (var plant in bed.Plants)
             {
-                if (plant != null && plant.Crop != null) bedSave.plants.Add(plant.ToSave());
+                if (plant != null && plant.Crop != null && !plant.HarvestFinished) bedSave.plants.Add(plant.ToSave());
             }
             data.beds.Add(bedSave);
         }

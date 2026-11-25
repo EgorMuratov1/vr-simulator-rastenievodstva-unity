@@ -5,7 +5,6 @@ using UnityEngine;
 /// <summary>Добавляет в сцену объект «Магазин» с доской (создаётся при запуске).</summary>
 public static class ShopSetup
 {
-    [MenuItem("VR Симулятор/7. Магазин (доска семян и мешочков)")]
     public static void Apply()
     {
         var shop = GameObject.Find("Магазин");
@@ -25,7 +24,23 @@ public static class ShopSetup
             Undo.AddComponent<ShopBoard>(shop);
         }
 
+        EnsureModel(shop);
         EditorSceneManager.MarkSceneDirty(EditorSceneManager.GetActiveScene());
         Debug.Log("Магазин добавлен в сцену. Передвиньте объект «Магазин» к столу, доска стоит передней стороной к -Z.");
+    }
+
+    internal static void EnsureModel(GameObject shop)
+    {
+        AddStand("ShopStand", Vector3.zero);
+        AddStand("UpgradeStand", Vector3.left * 1.4f);
+
+        void AddStand(string standName, Vector3 offset)
+        {
+            if (shop.transform.Find(standName) != null) return;
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Resources/Shop/" + standName + ".prefab");
+            var model = (GameObject)PrefabUtility.InstantiatePrefab(prefab, shop.transform);
+            model.transform.localPosition = offset;
+            Undo.RegisterCreatedObjectUndo(model, "Стенд магазина");
+        }
     }
 }

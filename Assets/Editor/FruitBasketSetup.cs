@@ -11,7 +11,6 @@ public static class FruitBasketSetup
     // позиция в системе координат стола, у переднего края справа от пакетиков
     static readonly Vector3 BasketPosition = new Vector3(0f, 0.95f, 0.09f);
 
-    [MenuItem("VR Симулятор/13. Корзинка для плодов")]
     public static void Apply()
     {
         var table = GameObject.Find(TableName);
@@ -48,6 +47,10 @@ public static class FruitBasketSetup
             new Vector3(outerX * 2f, height, wall), wicker);
         AddBox(root.transform, "Стенка задняя", new Vector3(0f, height / 2f, outerZ - wall / 2f),
             new Vector3(outerX * 2f, height, wall), wicker);
+
+        GreenhouseSetup.ApplyDecor(root.transform.Find("Дно"), "HarvestCrate");
+        foreach (Transform part in root.transform)
+            if (part.name.StartsWith("Стенка ")) part.GetComponent<Renderer>().enabled = false;
 
         EditorSceneManager.MarkSceneDirty(EditorSceneManager.GetActiveScene());
         Debug.Log("[Корзинка] Корзинка для плодов поставлена на стол.");

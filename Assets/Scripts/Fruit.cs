@@ -10,34 +10,72 @@ public class Fruit : MonoBehaviour
     public string CropName;
     public int Price;
     public bool Used;
+    public MeshCollider Hull { get; internal set; }
+
+    internal static MeshCollider AddHull(GameObject visual)
+    {
+        var hull = visual.AddComponent<MeshCollider>();
+        hull.convex = true;
+        hull.sharedMesh = visual.GetComponent<MeshFilter>().sharedMesh;
+        hull.contactOffset = 0.001f;
+        return hull;
+    }
 
     static readonly Vector3 Size = new Vector3(0.08f, 0.06f, 0.06f);
 
-    public static Fruit Spawn(CropInfo crop, int price, Vector3 position)
+    static readonly Vector3 TomatoSize = new Vector3(0.1105f, 0.102f, 0.1105f);
+
+    public static Vector3 SizeFor(CropInfo crop) => crop.Name == "Помидор" ? TomatoSize : Size;
+
+    public static Fruit Spawn(CropInfo crop, int price, Vector3 position, Quaternion? rotation = null)
     {
-        // овальный плод; физика — коробка, поэтому плод не катится
         var go = new GameObject("Плод: " + crop.Name);
-        go.transform.position = position;
+        go.transform.SetPositionAndRotation(position, rotation ?? Quaternion.identity);
 
-        var box = go.AddComponent<BoxCollider>();
-        box.size = Size;
-
-        var body = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-        body.name = "Тело";
-        body.transform.SetParent(go.transform, false);
-        body.transform.localScale = Size;
-        Object.Destroy(body.GetComponent<Collider>());
-        body.GetComponent<Renderer>().sharedMaterial = CropModel.FruitMaterial(crop.Name);
+        var visual = CreateVisual(crop, go.transform, SizeFor(crop));
+        var hull = AddHull(visual);
 
         var rb = go.AddComponent<Rigidbody>();
+        rb.collisionDetectionMode = CollisionDetectionMode.ContinuousSpeculative;
         rb.mass = 0.1f;
         rb.angularDamping = 4f;
 
-        go.AddComponent<XRGrabInteractable>();
+        var grab = go.AddComponent<XRGrabInteractable>();
+        grab.colliders.Clear();
+        grab.colliders.Add(hull);
 
         var fruit = go.AddComponent<Fruit>();
+        fruit.Hull = hull;
         fruit.CropName = crop.Name;
         fruit.Price = price;
         return fruit;
+    }
+
+    public static GameObject CreateVisual(CropInfo crop, Transform parent, Vector3 size)
+    {
+        GameObject body;
+        if (crop.Name == "Помидор")
+        {
+            var ripe = Resources.Load<GameObject>("TomatoStages/Ripe");
+            body = Object.Instantiate(ripe.transform.Find("Fruit1").gameObject);
+        }
+        else
+        {
+            body = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            var primitiveCollider = body.GetComponent<Collider>();
+            primitiveCollider.enabled = false;
+            Object.Destroy(primitiveCollider);
+            body.GetComponent<Renderer>().sharedMaterial = CropModel.FruitMaterial(crop.Name);
+        }
+        body.name = "Тело";
+        body.transform.SetParent(parent, false);
+        body.transform.localPosition = Vector3.zero;
+        var bounds = body.GetComponent<MeshFilter>().sharedMesh.bounds;
+        var meshSize = bounds.size;
+        body.transform.localScale = new Vector3(size.x / meshSize.x, size.y / meshSize.y, size.z / meshSize.z);
+
+        body.transform.localPosition = -(body.transform.localRotation * Vector3.Scale(bounds.center, body.transform.localScale));
+
+        return body;
     }
 }

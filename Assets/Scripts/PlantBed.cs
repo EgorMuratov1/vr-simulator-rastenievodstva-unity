@@ -17,8 +17,6 @@ public class PlantBed : MonoBehaviour
     [Header("Почва и полив")]
     public Color DrySoil = new Color(0.33f, 0.22f, 0.12f);
     public Color WetSoil = new Color(0.14f, 0.09f, 0.05f);
-    [Tooltip("Сколько воды за секунду струи уходит из лейки и попадает на грядку")]
-    public float WaterPerSecond = 0.35f;
 
     readonly List<Plant> _plants = new List<Plant>();
     readonly HashSet<SeedPacket> _seedsInRange = new HashSet<SeedPacket>();
@@ -62,17 +60,6 @@ public class PlantBed : MonoBehaviour
             return;
         }
 
-        var tool = other.GetComponentInParent<CareTool>();
-        if (tool != null) UseTool(tool);
-    }
-
-    void OnTriggerStay(Collider other)
-    {
-        var stream = other.GetComponentInParent<WaterStream>();
-        if (stream == null) return;
-
-        float taken = stream.Drain(WaterPerSecond * Time.deltaTime);
-        if (taken > 0f) AddWater(taken);
     }
 
     void OnTriggerExit(Collider other)
@@ -118,12 +105,10 @@ public class PlantBed : MonoBehaviour
         return plant;
     }
 
-    void UseTool(CareTool tool)
+    public bool TryCareAt(CareAction action, Vector3 point)
     {
-        if (!tool.HasUses) return;
-
-        var target = NearestPlant(tool.transform.position);
-        if (target != null && target.ApplyCare(tool.Action)) tool.Consume();
+        var target = NearestPlant(point);
+        return target != null && target.ApplyCare(action);
     }
 
     Plant NearestPlant(Vector3 point)

@@ -18,7 +18,6 @@ public static class CropModelsSetup
     static readonly Vector3 RootPosition = new Vector3(1.98f, 1.0f, -0.55f);
     static readonly string[] Crops = { "Редис", "Морковь", "Помидор", "Баклажан" };
 
-    [MenuItem("VR Симулятор/14. Модели культур: эталон")]
     public static void Apply()
     {
         EnsureAssets();

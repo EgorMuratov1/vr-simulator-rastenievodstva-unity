@@ -21,14 +21,21 @@ using UnityEngine.XR.OpenXR.Features.Interactions;
 ///  • импорт встроенных сэмплов XR Interaction Toolkit (Starter Assets, XR Device Simulator);
 ///  • сборка демо-сцены «GardeningSimulator».
 ///
-/// Меню: «VR Симулятор» -> «Настроить проект целиком».
+/// Меню «VR Симулятор» открывает текущую сцену теплицы.
 /// </summary>
 public static class GardeningVRSetup
 {
     const string ScenePath = "Assets/Scenes/GardeningSimulator.unity";
     const string ProductName = "VR симулятор растениеводства на Unity";
 
-    [MenuItem("VR Симулятор/1. Настроить проект целиком (XR + сцена)")]
+    [MenuItem("VR Симулятор/Сцена v0.2")]
+    static void OpenGreenhouse()
+    {
+        if (SceneManager.GetActiveScene().path == ScenePath) return;
+        if (EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
+            EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+    }
+
     public static void SetupAll()
     {
         ConfigurePlayer();
@@ -40,13 +47,10 @@ public static class GardeningVRSetup
         Debug.Log("[VR Simulator] Готово.");
     }
 
-    [MenuItem("VR Симулятор/2. Только настройки XR")]
     public static void SetupXROnly() { ConfigurePlayer(); ConfigureXR(); }
 
-    [MenuItem("VR Симулятор/3. Только собрать сцену")]
     public static void SetupSceneOnly() { CreateScene(); }
 
-    [MenuItem("VR Симулятор/4. Проверить сцену")]
     public static void ValidateScene()
     {
         var scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
@@ -267,8 +271,8 @@ public static class GardeningVRSetup
 
         // грядки
         var garden = new GameObject("Огород");
-        for (int i = 0; i < 3; i++)
-            CreateBed(i + 1, new Vector3((i - 1) * 2.4f, 0f, 2.6f), garden.transform);
+        for (int i = 0; i < 4; i++)
+            CreateBed(i + 1, new Vector3((i - 1.5f) * 2.4f, 0f, 2.6f), garden.transform);
 
         // стол с инвентарём
         CreateToolTable();
@@ -390,6 +394,15 @@ public static class GardeningVRSetup
         var seedMat = GetMaterial("SeedPacket", new Color(0.85f, 0.72f, 0.25f));
         for (int i = 0; i < crops.Length; i++)
         {
+            var prefab = SeedPacket.LoadPrefab(crops[i]);
+            if (prefab != null)
+            {
+                var model = (GameObject)PrefabUtility.InstantiatePrefab(prefab.gameObject, root.transform);
+                model.name = "Семена: " + crops[i];
+                model.transform.localPosition = new Vector3(-0.55f + i * 0.55f, 0.843f, 0f);
+                continue;
+            }
+
             var seed = GameObject.CreatePrimitive(PrimitiveType.Cube);
             seed.name = "Семена: " + crops[i];
             seed.transform.SetParent(root.transform, false);
@@ -410,45 +423,35 @@ public static class GardeningVRSetup
 
     static void CreateWateringCan(Transform parent)
     {
-        var metal = GetMaterial("Metal", new Color(0.55f, 0.62f, 0.66f));
+        var metal = AssetDatabase.LoadAssetAtPath<Material>("Assets/Models/WateringCan/BrushedTin.mat");
 
         var can = new GameObject("Лейка");
         can.transform.SetParent(parent, false);
         can.transform.localPosition = new Vector3(0.72f, 0.95f, 0.25f);
 
         var collider = can.AddComponent<BoxCollider>();
-        collider.size = new Vector3(0.4f, 0.4f, 0.35f);
+        collider.size = new Vector3(0.26f, 0.378f, 0.26f);
+        collider.center = new Vector3(0f, 0.014f, 0f);
         var rb = can.AddComponent<Rigidbody>();
         rb.mass = 0.8f;
         GrabSetup.AnyGrabPoint(can.AddComponent<XRGrabInteractable>());
 
-        var body = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-        body.name = "Корпус";
-        UnityEngine.Object.DestroyImmediate(body.GetComponent<Collider>());
-        body.transform.SetParent(can.transform, false);
-        body.transform.localScale = new Vector3(0.32f, 0.17f, 0.32f);
-        body.GetComponent<Renderer>().sharedMaterial = metal;
+        void AddPart(string label, string meshName)
+        {
+            var part = new GameObject(label);
+            part.transform.SetParent(can.transform, false);
+            part.AddComponent<MeshFilter>().sharedMesh =
+                AssetDatabase.LoadAssetAtPath<Mesh>($"Assets/Models/WateringCan/{meshName}.asset");
+            part.AddComponent<MeshRenderer>().sharedMaterial = metal;
+        }
 
-        var spout = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-        spout.name = "Носик";
-        UnityEngine.Object.DestroyImmediate(spout.GetComponent<Collider>());
-        spout.transform.SetParent(can.transform, false);
-        spout.transform.localPosition = new Vector3(0.22f, 0.10f, 0f);
-        spout.transform.localRotation = Quaternion.Euler(0f, 0f, -50f);
-        spout.transform.localScale = new Vector3(0.05f, 0.18f, 0.05f);
-        spout.GetComponent<Renderer>().sharedMaterial = metal;
-
-        var handle = GameObject.CreatePrimitive(PrimitiveType.Cube);
-        handle.name = "Ручка";
-        UnityEngine.Object.DestroyImmediate(handle.GetComponent<Collider>());
-        handle.transform.SetParent(can.transform, false);
-        handle.transform.localPosition = new Vector3(-0.14f, 0.22f, 0f);
-        handle.transform.localScale = new Vector3(0.22f, 0.05f, 0.05f);
-        handle.GetComponent<Renderer>().sharedMaterial = metal;
+        AddPart("Корпус", "Body");
+        AddPart("Носик", "Spout");
+        AddPart("Ручка", "Handle");
 
         var water = new GameObject("Поток воды");
         water.transform.SetParent(can.transform, false);
-        water.transform.localPosition = new Vector3(0.36f, 0.02f, 0f);
+        water.transform.localPosition = new Vector3(0.245f, 0.090f, 0f);
         var stream = water.AddComponent<SphereCollider>();
         stream.isTrigger = true;
         stream.radius = 0.16f;

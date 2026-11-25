@@ -23,12 +23,17 @@ public static class GreenhouseSetup
     const float RidgeHeight = 3.1f;          // конёк крыши
 
     // ---- грядки ----
-    const float BedRadius = 1.25f;           // расстояние от игрока до центра грядки
     const float BedLength = 1.15f;
     const float BedWidth = 0.55f;
-    const float BedTop = 0.85f;
+    const float BedTop = 0.425f;
     const float SlotSpacing = 0.475f;
-    static readonly float[] BedAngles = { -35f, -90f, -145f };
+    static readonly (Vector3 position, float yaw)[] BedLayout =
+    {
+        (new Vector3(-0.74f, 0f, 1.79f), 0f),
+        (new Vector3(-1.66f, 0f, 0.56f), -90f),
+        (new Vector3(-1.77f, 0f, -0.91f), -90f),
+        (new Vector3(-0.17f, 0f, -1.24f), 180f)
+    };
 
     // ---- стол ----
     static readonly Vector3 TablePosition = new Vector3(0.42f, 0f, 1.18f);
@@ -37,13 +42,12 @@ public static class GreenhouseSetup
 
     // ---- прочее ----
     static readonly Vector3 BarrelPosition = new Vector3(1.05f, 0f, 0.30f);
-    static readonly Vector3 ShopPosition = new Vector3(0f, 1.73f, -2.16f);
+    static readonly Vector3 ShopPosition = new Vector3(0f, 1.73f, -2.08f);
     static readonly Vector3 BoardPosition = new Vector3(0.42f, 1.88f, 2.10f);
 
     const float DoorFrom = -1.55f;           // проём в задней стене
     const float DoorTo = -0.75f;
 
-    [MenuItem("VR Симулятор/8. Теплица (комната и планировка)")]
     public static void Apply()
     {
         int group = Undo.GetCurrentGroup();
@@ -67,7 +71,6 @@ public static class GreenhouseSetup
                   "магазин на задней стене, щит на передней. Сохраните сцену (Ctrl+S).");
     }
 
-    [MenuItem("VR Симулятор/9. Проверить расстояния до лунок")]
     public static void CheckDistances()
     {
         var origin = Object.FindFirstObjectByType<XROrigin>();
@@ -97,7 +100,7 @@ public static class GreenhouseSetup
         var t = root.transform;
 
         Material floorMat = Mat("Теплица_Пол", new Color(0.55f, 0.53f, 0.48f));
-        Material frameMat = Mat("Теплица_Рама", new Color(0.20f, 0.26f, 0.24f));
+        Material frameMat = Mat("Теплица_Рама", new Color(0.57f, 0.35f, 0.20f));
         Material glass = GlassMat();
 
         Box(t, "Пол", new Vector3(0f, -0.05f, 0f), new Vector3(Half * 2f, 0.1f, Half * 2f), floorMat);
@@ -154,13 +157,18 @@ public static class GreenhouseSetup
         // свет внутри: солнце проходит сквозь стекло, но у задней стены темно
         var lampGo = new GameObject("Свет теплицы");
         lampGo.transform.SetParent(t, false);
-        lampGo.transform.localPosition = new Vector3(0f, WallHeight - 0.15f, 0f);
+        lampGo.transform.localPosition = new Vector3(0f, 2.55f, 0f);
         var lamp = lampGo.AddComponent<Light>();
         lamp.type = LightType.Point;
         lamp.range = 8f;
         lamp.intensity = 1.1f;
         lamp.color = new Color(1f, 0.96f, 0.88f);
         lamp.shadows = LightShadows.None;
+        var shade = new GameObject("Pendant", typeof(MeshFilter), typeof(MeshRenderer));
+        shade.transform.SetParent(lampGo.transform, false);
+        shade.transform.localPosition = Vector3.up * 0.07f;
+        ApplyDecor(shade.transform, "Pendant");
+        ApplyDecor(t.Find("Пол"), "EarthFloor");
     }
 
     static void GlassWall(Transform parent, string name, Vector3 position, Vector3 scale, Material glass,
@@ -256,11 +264,9 @@ public static class GreenhouseSetup
             return;
         }
 
-        for (int i = 0; i < beds.Length && i < BedAngles.Length; i++)
+        for (int i = 0; i < beds.Length && i < BedLayout.Length; i++)
         {
-            float angle = BedAngles[i] * Mathf.Deg2Rad;
-            var position = new Vector3(Mathf.Sin(angle) * BedRadius, 0f, Mathf.Cos(angle) * BedRadius);
-            RebuildBed(beds[i], position, BedAngles[i]);
+            RebuildBed(beds[i], BedLayout[i].position, BedLayout[i].yaw);
         }
     }
 
@@ -334,70 +340,61 @@ public static class GreenhouseSetup
         Material soil = Mat(look.Name + "_Почва", look.Soil);
         Material accent = Mat(look.Name + "_Метка", look.Accent);
 
-        // тумба 0–0,72 · борт 0,72–0,83 · почва 0,83–0,85
-        Box(t, "Тумба", new Vector3(0f, 0.36f, 0f), new Vector3(1.0f, 0.72f, 0.5f), frame, false);
-        Box(t, "Борт", new Vector3(0f, 0.775f, 0f), new Vector3(BedLength + 0.04f, 0.11f, BedWidth + 0.04f), frame, false);
+        // Верх почвы расположен на высоте 42,5 см.
+        Box(t, "Тумба", new Vector3(0f, 0.18f, 0f), new Vector3(1.0f, 0.36f, 0.5f), frame, false);
+        Box(t, "Борт", new Vector3(0f, 0.3875f, 0f), new Vector3(BedLength + 0.04f, 0.055f, BedWidth + 0.04f), frame, false);
 
-        var soilGo = Box(t, "Почва", new Vector3(0f, BedTop - 0.01f, 0f),
-            new Vector3(BedLength - 0.13f, 0.02f, BedWidth - 0.05f), soil, true);
+        var soilGo = Box(t, "Почва", new Vector3(0f, BedTop - 0.005f, 0f),
+            new Vector3(BedLength - 0.13f, 0.01f, BedWidth - 0.05f), soil, true);
         bed.SetSoil(soilGo.GetComponent<Renderer>());
 
         // цветная метка на торце: тип грядки виден издалека
-        Box(t, "Метка", new Vector3(BedLength / 2f + 0.03f, 0.92f, 0f), new Vector3(0.02f, 0.14f, 0.2f), accent, false);
-        AddBedExtras(t, bed.Bed, frame);
+        if (bed.Bed == BedType.Open)
+            Box(t, "Метка", new Vector3(BedLength / 2f + 0.03f, 0.46f, 0f), new Vector3(0.02f, 0.07f, 0.2f), accent, false);
+        AddBedExtras(t, bed.Bed);
 
         var trigger = t.GetComponent<BoxCollider>();
         if (trigger != null)
         {
             trigger.isTrigger = true;
-            trigger.center = new Vector3(0f, 0.8f, 0f);
-            trigger.size = new Vector3(BedLength + 0.04f, 0.5f, BedWidth + 0.04f);
+            trigger.center = new Vector3(0f, 0.4f, 0f);
+            trigger.size = new Vector3(BedLength + 0.04f, 0.25f, BedWidth + 0.04f);
         }
 
+        ApplyDecor(t.Find("Тумба"), "BedBoards");
+        t.Find("Борт").GetComponent<Renderer>().enabled = false;
         EnsureSlots(bed, t);
     }
 
-    /// <summary>Конструкции, по которым грядку видно издалека: шпалера, каркас, бамбуковый бортик.</summary>
-    static void AddBedExtras(Transform t, BedType type, Material frame)
+    /// <summary>Конструкции, по которым грядку видно издалека: плетёный бортик с клубникой, стекло или резной лист.</summary>
+    static void AddBedExtras(Transform t, BedType type)
     {
-        float halfL = BedLength / 2f;
-        float halfW = BedWidth / 2f;
-
         switch (type)
         {
             case BedType.Bush:
-                foreach (float sx in new[] { -halfL, halfL })
-                {
-                    foreach (float sz in new[] { -halfW, halfW })
-                        Box(t, "Стойка", new Vector3(sx, 0.7f, sz), new Vector3(0.04f, 1.4f, 0.04f), frame, false);
-                }
-                foreach (float sz in new[] { -halfW, halfW })
-                {
-                    foreach (float y in new[] { 1.1f, 1.35f })
-                        Box(t, "Проволока", new Vector3(0f, y, sz), new Vector3(BedLength, 0.012f, 0.012f), frame, false);
-                }
+                AddBedDetail(t, "BerryBasketTrim", "BerryTrim");
+                AddBedDetail(t, "StrawberryPlaque", "StrawberryPaint").localPosition = new Vector3(0f, 0.27f, -0.289f);
                 break;
 
             case BedType.Greenhouse:
-                foreach (float sx in new[] { -halfL, halfL })
-                {
-                    foreach (float sz in new[] { -halfW, halfW })
-                        Box(t, "Стойка", new Vector3(sx, 1.05f, sz), new Vector3(0.04f, 0.4f, 0.04f), frame, false);
-                }
-                foreach (float sz in new[] { -halfW, halfW })
-                    Box(t, "Перекладина", new Vector3(0f, 1.25f, sz), new Vector3(BedLength, 0.04f, 0.04f), frame, false);
-                foreach (float sx in new[] { -halfL, halfL })
-                    Box(t, "Перекладина", new Vector3(sx, 1.25f, 0f), new Vector3(0.04f, 0.04f, BedWidth), frame, false);
+                AddBedDetail(t, "GlassCornerPosts", "Workshop");
+                AddBedDetail(t, "BedGlass", "PaleGlass");
                 break;
 
             case BedType.Tropical:
-                for (int i = 0; i < 6; i++)
-                {
-                    float x = -halfL + i * (BedLength / 5f);
-                    Box(t, "Бамбук", new Vector3(x, 0.97f, halfW + 0.02f), new Vector3(0.03f, 0.24f, 0.03f), frame, false);
-                }
+                AddBedDetail(t, "MonsteraCrest", "CarvedOlive");
                 break;
         }
+    }
+
+    static Transform AddBedDetail(Transform parent, string meshName, string materialName)
+    {
+        const string folder = "Assets/Models/GreenhouseDecor/";
+        var detail = new GameObject(meshName, typeof(MeshFilter), typeof(MeshRenderer));
+        detail.transform.SetParent(parent, false);
+        detail.GetComponent<MeshFilter>().sharedMesh = AssetDatabase.LoadAssetAtPath<Mesh>(folder + meshName + ".asset");
+        detail.GetComponent<MeshRenderer>().sharedMaterial = AssetDatabase.LoadAssetAtPath<Material>(folder + materialName + ".mat");
+        return detail.transform;
     }
 
     static void EnsureSlots(PlantBed bed, Transform t)
@@ -450,13 +447,21 @@ public static class GreenhouseSetup
             leg.localScale = new Vector3(0.35f, TableTop - 0.06f, 0.3f);
         }
 
+        foreach (Transform part in table.transform)
+        {
+            if (part.name.StartsWith("Столешница")) ApplyDecor(part, "BenchTop");
+            else if (part.name.StartsWith("Опора")) ApplyDecor(part, "BenchFrame");
+        }
+
         // пакетики семян вдоль дальнего края
         float seedY = TableTop + 0.06f;
         int seedIndex = 0;
         foreach (var child in table.transform.GetComponentsInChildren<Transform>())
         {
             if (child == table.transform || !child.name.StartsWith("Семена")) continue;
-            child.localPosition = new Vector3(-0.42f + seedIndex * 0.18f, seedY, -0.12f);
+            var packet = child.GetComponent<SeedPacket>();
+            float height = packet != null && SeedPacket.LoadPrefab(packet.CropName) != null ? TableTop + 0.003f : seedY;
+            child.localPosition = new Vector3(-0.42f + seedIndex * 0.18f, height, -0.12f);
             child.localRotation = Quaternion.identity;
             seedIndex++;
         }
@@ -464,7 +469,7 @@ public static class GreenhouseSetup
         var can = table.transform.Find("Лейка");
         if (can != null)
         {
-            can.localPosition = new Vector3(0.36f, TableTop + 0.07f, 0.02f);
+            can.localPosition = new Vector3(0.36f, TableTop + 0.175f, 0.02f);
             can.localRotation = Quaternion.identity;
         }
     }
@@ -515,6 +520,7 @@ public static class GreenhouseSetup
         }
 
         Undo.RecordObject(shop.transform, "Магазин");
+        ShopSetup.EnsureModel(shop);
         shop.transform.position = ShopPosition;
         shop.transform.rotation = Quaternion.Euler(0f, 180f, 0f);
     }
@@ -542,6 +548,13 @@ public static class GreenhouseSetup
         if (!keepCollider) Object.DestroyImmediate(go.GetComponent<Collider>());
         go.GetComponent<Renderer>().sharedMaterial = material;
         return go;
+    }
+
+    internal static void ApplyDecor(Transform part, string meshName)
+    {
+        const string folder = "Assets/Models/GreenhouseDecor/";
+        part.GetComponent<MeshFilter>().sharedMesh = AssetDatabase.LoadAssetAtPath<Mesh>(folder + meshName + ".asset");
+        part.GetComponent<Renderer>().sharedMaterial = AssetDatabase.LoadAssetAtPath<Material>(folder + "Workshop.mat");
     }
 
     static Material Mat(string name, Color color)

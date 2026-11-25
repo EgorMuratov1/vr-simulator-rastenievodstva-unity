@@ -42,6 +42,21 @@ public class Plant : MonoBehaviour
 
     readonly List<CareAction> _pending = new List<CareAction>();
     float _progress;
+    readonly HashSet<int> _picked = new HashSet<int>();
+    public bool HarvestFinished { get; private set; }
+
+    public bool CanPick(int slot) => IsRipe && !HarvestFinished && !_picked.Contains(slot);
+
+    public void RecordPick(int slot)
+    {
+        if (!CanPick(slot) || !_picked.Add(slot)) return;
+        if (Yield().Fruits == 0)
+        {
+            HarvestFinished = true;
+            Destroy(gameObject);
+        }
+        GameSaver.RequestSave();
+    }
 
     Transform _visual;
     CropModel _model;
@@ -92,6 +107,9 @@ public class Plant : MonoBehaviour
 
         Stats = new PlantStats();
         Stats.Restore(save.startedWith4, save.maxStats, rolls, pool);
+        if (save.pickedSlots != null)
+            foreach (int slot in save.pickedSlots)
+                if (slot >= 0 && slot < Stats.FruitCount(crop)) _picked.Add(slot);
 
         HarvestInput.EnsureExists();
         RefreshStage();
@@ -105,6 +123,7 @@ public class Plant : MonoBehaviour
         var save = new PlantSave
         {
             slot = SlotIndex,
+            pickedSlots = new List<int>(_picked),
             crop = Crop.Name,
             level = Level,
             progress = _progress,
@@ -192,22 +211,22 @@ public class Plant : MonoBehaviour
 
     public HarvestYield Yield()
     {
-        return new HarvestYield(Stats.FruitCount(Crop), Stats.PricePerFruit(Crop, Level));
+        return new HarvestYield(Mathf.Max(0, Stats.FruitCount(Crop) - _picked.Count), Stats.PricePerFruit(Crop, Level));
     }
 
     /// <summary>Собрать урожай: плоды падают в корзинку на столе, растение исчезает.</summary>
     public void Harvest()
     {
+        if (HarvestFinished) return;
+        HarvestFinished = true;
         var result = Yield();
         var basket = FruitBasket.Find();
 
         for (int i = 0; i < result.Fruits; i++)
         {
-            Vector3 position = basket != null
-                ? basket.RandomPointInside(i)
-                : transform.position + new Vector3((i - (result.Fruits - 1) * 0.5f) * 0.08f, 0.8f, 0f);
-
-            Fruit.Spawn(Crop, result.PricePerFruit, position);
+            if (basket != null) basket.Store(Crop, result.PricePerFruit);
+            else Fruit.Spawn(Crop, result.PricePerFruit, transform.position
+                + new Vector3((i - (result.Fruits - 1) * 0.5f) * 0.08f, 0.8f, 0f));
         }
 
         GameSaver.RequestSave();
@@ -277,6 +296,7 @@ public class Plant : MonoBehaviour
     void BuildModel()
     {
         if (Crop == null || _visual == null || _model != null) return;
+        if (Crop.Name == "Помидор") MaxSize = 0.6f;
         _model = CropModel.Build(_visual, Crop);
     }
 
@@ -291,7 +311,9 @@ public class Plant : MonoBehaviour
         if (_model != null)
         {
             float health = Mathf.Clamp01(Water * 2f) * 0.5f + growth * 0.5f;
-            _model.Apply(CurrentStage, health);
+            if (HarvestFinished || _model.HandHarvestReady) return;
+            _model.Apply(CurrentStage, health, Crop.Name == "Помидор" ? Stats.FruitCount(Crop) : int.MaxValue);
+            if (IsRipe) _model.PrepareHandHarvest(this, Stats.FruitCount(Crop));
         }
     }
 

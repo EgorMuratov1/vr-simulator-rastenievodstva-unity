@@ -262,7 +262,7 @@ public class PlantCard : MonoBehaviour
         {
             _status.text = "Готово";
             _status.color = new Color(0.49f, 0.95f, 0.6f);
-            _hint.text = "A / X — собрать";
+            _hint.text = "Сжать рукоять — сорвать плод · A/X — собрать всё";
         }
         else if (care)
         {

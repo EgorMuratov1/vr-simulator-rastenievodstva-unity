@@ -152,6 +152,7 @@ public sealed class PlantStats
     public int FruitCount(CropInfo crop)
     {
         int procs = SortProcs;
+        if (crop.Name == "Помидор") return Mathf.Clamp(crop.FruitBase + procs, 4, 6);
         if (crop.Tier <= 3) return crop.FruitBase + procs;
         if (crop.Tier == 4) return procs >= 3 ? 4 : procs >= 1 ? 3 : 2;
         return procs >= 3 ? 3 : procs >= 1 ? 2 : 1;
