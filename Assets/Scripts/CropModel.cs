@@ -90,6 +90,9 @@ public class CropModel : MonoBehaviour
 
     Material _leafDark, _leafLight, _stem, _wood, _fruitRipe, _unripe, _gold;
     bool _tomato;
+    bool _carrot;
+    Transform _pruningBase;
+    static Mesh _pruningLeaf;
     GameObject _stageObject;
     Plant.Stage _stage;
     int _lastFruitCount = -1;
@@ -130,8 +133,8 @@ public class CropModel : MonoBehaviour
                 BuildRadish();
                 break;
             case "Морковь":
-                Height = 1.00f;
-                BuildCarrot();
+                _carrot = true;
+                Height = .36f;
                 break;
             case "Помидор":
                 Height = 1.02f;
@@ -157,6 +160,11 @@ public class CropModel : MonoBehaviour
         if (_tomato)
         {
             ApplyTomatoStage(stage, fruitCount == int.MaxValue ? 4 : fruitCount);
+            return;
+        }
+        if (_carrot)
+        {
+            ApplyCarrotStage(stage, fruitCount == int.MaxValue ? 1 : fruitCount, health);
             return;
         }
         int leaves = LeafCount(stage);
@@ -241,29 +249,149 @@ public class CropModel : MonoBehaviour
         }
     }
 
-    /// <summary>Морковь: оранжевый корень в земле и фонтан тонких листьев.</summary>
-    void BuildCarrot()
+    void ApplyCarrotStage(Plant.Stage stage, int count, float health)
     {
-        RegisterFruit(AddCone("Корень", new Vector3(0f, 0.16f, 0f), new Vector3(0.12f, 0.14f, 0.12f),
-            Quaternion.Euler(180f, 0f, 0f), _fruitRipe), new Vector3(0.12f, 0.14f, 0.12f));
-        FruitSphere(new Vector3(0f, 0.30f, 0f), new Vector3(0.13f, 0.03f, 0.13f), Quaternion.identity, false);
-
-        for (int i = 0; i < 9; i++)
+        if (stage == Plant.Stage.Seed) count = 1;
+        if (_stageObject == null || _stage != stage || _lastFruitCount != count)
         {
-            float angle = i * 40f;
-            float length = 0.30f + (i % 3) * 0.03f;
-            Vector3 pos = new Vector3(Mathf.Cos(angle * Mathf.Deg2Rad) * 0.05f, 0.33f,
-                                      Mathf.Sin(angle * Mathf.Deg2Rad) * 0.05f);
-            Leaf(pos, angle, 58f + (i % 2) * 8f, length, 0.035f, i % 2 == 0);
+            if (_stageObject != null)
+            {
+                _stageObject.SetActive(false);
+                Remove(_stageObject);
+            }
+            _stage = stage;
+            _lastFruitCount = count;
+            _lastHealth = -1f;
+            _fruits.Clear();
+            _leaves.Clear();
+            _stageObject = new GameObject("Морковь в лунке");
+            _stageObject.transform.SetParent(transform, false);
+            var prefab = Resources.Load<GameObject>("CarrotStages/" + stage);
+            var bed = GetComponentInParent<PlantBed>();
+            float centreX = bed != null ? transform.InverseTransformPoint(bed.transform.position).x : 0f;
+            int columns = Mathf.Min(3, Mathf.CeilToInt(count / 3f));
+            int rows = Mathf.CeilToInt((float)count / columns);
+            for (int i = 0; i < count; i++)
+            {
+                var plant = Instantiate(prefab, _stageObject.transform, false).transform;
+                float column = i % columns - (columns - 1) * .5f;
+                // At the two ends of the bed, extend the nursery group towards the soil centre.
+                if (Mathf.Abs(centreX) > .2f) column += Mathf.Sign(centreX) * (columns - 1) * .5f;
+                plant.localPosition = new Vector3(column * .205f, 0f, (i / columns - (rows - 1) * .5f) * .205f);
+                plant.localRotation = Quaternion.Euler(0f, i * 137.5f, 0f);
+                if (stage == Plant.Stage.Seed) plant.localScale = Vector3.one / .6f;
+                else
+                {
+                    var tops = plant.GetChild(0).GetComponent<Renderer>();
+                    _leaves.Add(new LeafRef { Renderer = tops, Base = Color.white });
+                    if (stage == Plant.Stage.Ripe) RegisterFruit(plant, plant.localScale);
+                }
+            }
         }
-
-        for (int i = 0; i < 4; i++)
+        if (Mathf.Abs(health - _lastHealth) > .02f)
         {
-            float angle = i * 90f + 20f;
-            Vector3 pos = new Vector3(Mathf.Cos(angle * Mathf.Deg2Rad) * 0.02f, 0.36f,
-                                      Mathf.Sin(angle * Mathf.Deg2Rad) * 0.02f);
-            Leaf(pos, angle, 76f, 0.18f, 0.03f, i % 2 == 1);
+            _lastHealth = health;
+            // The atlas already contains the leaf colours. Keep the tint subtle in dry soil.
+            Tint(.70f + .30f * health);
         }
+    }
+
+    internal Vector3 CarrotCarePosition(CareAction action, int index)
+    {
+        var row = _stageObject.transform;
+        var neighbour = row.GetChild(index == 0 ? 0 : row.childCount - 1);
+        float gap = action == CareAction.Thin ? .034f : .080f;
+        return neighbour.position + transform.forward * (index == 0 ? -gap : gap);
+    }
+
+    public void UpdatePruning(Plant plant, bool needed, int cutMask)
+    {
+        if (!needed)
+        {
+            if (_pruningBase != null)
+            {
+                _pruningBase.gameObject.SetActive(false);
+                Remove(_pruningBase.gameObject);
+                _pruningBase = null;
+            }
+            return;
+        }
+        if (_pruningBase != null) return;
+        _pruningBase = new GameObject("Части для обрезки").transform;
+        _pruningBase.SetParent(transform, false);
+
+        bool rosette = plant.Crop.Name == "Редис" || plant.Crop.Name == "Морковь";
+        float baseHeight = _carrot ? .014f : .18f;
+        for (int i = 0; i < PruningTarget.PartCount; i++)
+        {
+            float height = rosette ? baseHeight + .01f * i : .22f + .22f * i;
+            var anchor = new Vector3(0f, height, 0f);
+            if (_tomato)
+            {
+                // Centerline of the curved tomato stem at the three branch heights.
+                anchor.x = i == 0 ? .039f : i == 1 ? .018f : .010f;
+                anchor.z = i == 0 ? .021f : i == 1 ? .020f : -.024f;
+            }
+            float yaw = i == 0 ? -64f : i == 1 ? 70f : 8f;
+            var side = Quaternion.Euler(0f, yaw, 0f) * Vector3.back;
+            var axis = (side + Vector3.up * (i == 2 ? .85f : .26f)).normalized;
+            var joint = new GameObject("Место среза").transform;
+            joint.SetParent(_pruningBase, false);
+            joint.localPosition = anchor;
+            joint.localRotation = Quaternion.FromToRotation(Vector3.up, axis);
+            const float stub = .105f;
+            Part(joint, "Основание", PrimitiveType.Cylinder, Vector3.up * (stub * .5f),
+                new Vector3(.024f, stub * .5f, .024f), Quaternion.identity, _stem);
+            Part(joint, "Светлое кольцо", PrimitiveType.Cylinder, Vector3.up * (stub - .007f),
+                new Vector3(.033f, .007f, .033f), Quaternion.identity, _leafLight);
+            if ((cutMask & (1 << i)) != 0) continue;
+
+            var piece = new GameObject(i == 0 ? "Лишняя ветка" : i == 1 ? "Старый лист" : "Боковой побег").transform;
+            piece.SetParent(joint, false);
+            piece.localPosition = Vector3.up * stub;
+            float length = i == 0 ? .23f : i == 1 ? .16f : .19f;
+            float stemLength = i == 1 ? .043f : length * .78f;
+            Part(piece, "Черешок", PrimitiveType.Cylinder, Vector3.up * (stemLength * .5f),
+                new Vector3(.016f, stemLength * .5f, .016f), Quaternion.identity, _stem);
+            if (i == 0)
+            {
+                PruningLeaf(piece, length * .25f, .105f, 52f, _leafDark);
+                PruningLeaf(piece, length * .53f, .095f, -48f, _leafLight);
+            }
+            if (i == 2) PruningLeaf(piece, length * .57f, .062f, 31f, _leafLight);
+            PruningLeaf(piece, stemLength, length - stemLength, i == 1 ? -12f : 4f, _leafLight);
+            piece.gameObject.AddComponent<PruningTarget>().Bind(plant, i, length);
+        }
+    }
+
+    static void PruningLeaf(Transform parent, float start, float length, float angle, Material material)
+    {
+        if (_pruningLeaf == null)
+        {
+            // Tapered leaf with a raised midrib and a shallow underside.
+            _pruningLeaf = new Mesh { name = "Лист для обрезки" };
+            _pruningLeaf.vertices = new[] { Vector3.zero, new Vector3(-.24f,.38f,0f),
+                new Vector3(-.17f,.72f,0f), Vector3.up, new Vector3(.19f,.68f,0f),
+                new Vector3(.26f,.34f,0f), new Vector3(0f,.45f,.09f), new Vector3(0f,.45f,-.045f) };
+            var triangles = new int[36];
+            for (int i = 0; i < 6; i++)
+            {
+                int next = (i + 1) % 6;
+                int t = i * 6;
+                triangles[t] = 6; triangles[t+1] = next; triangles[t+2] = i;
+                triangles[t+3] = 7; triangles[t+4] = i; triangles[t+5] = next;
+            }
+            _pruningLeaf.triangles = triangles;
+            _pruningLeaf.RecalculateNormals();
+            _pruningLeaf.RecalculateBounds();
+        }
+        var leaf = new GameObject("Листовая пластинка", typeof(MeshFilter), typeof(MeshRenderer));
+        leaf.transform.SetParent(parent, false);
+        leaf.transform.localPosition = Vector3.up * start;
+        leaf.transform.localRotation = Quaternion.Euler(0f, 18f, angle);
+        leaf.transform.localScale = Vector3.one * length;
+        leaf.GetComponent<MeshFilter>().sharedMesh = _pruningLeaf;
+        leaf.GetComponent<MeshRenderer>().sharedMaterial = material;
     }
 
     void ApplyTomatoStage(Plant.Stage stage, int count)
@@ -299,7 +427,7 @@ public class CropModel : MonoBehaviour
     {
         if (HandHarvestReady || _fruits.Count == 0) return;
         HandHarvestReady = true;
-        bool rootCrop = plant.Crop.Name == "Морковь" || plant.Crop.Name == "Редис";
+        bool rootCrop = plant.Crop.Name == "Редис";
         int sockets = rootCrop ? 1 : _fruits.Count;
         if (rootCrop)
             _fruits[1].Root.SetParent(_fruits[0].Root, true);
@@ -446,7 +574,11 @@ public class CropModel : MonoBehaviour
         go.name = name;
 
         var collider = go.GetComponent<Collider>();
-        if (collider != null) Remove(collider);
+        if (collider != null)
+        {
+            collider.enabled = false;
+            Remove(collider);
+        }
 
         var t = go.transform;
         t.SetParent(parent, false);

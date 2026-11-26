@@ -88,7 +88,7 @@ public sealed class RimSpill
         if (p.clearTime < dt && WaterJet.FirstHit(p.position, next, can, null, hits, out var hit))
         {
             var bed = hit.collider.GetComponentInParent<PlantBed>();
-            if (bed != null) bed.AddWater(p.amount);
+            if (bed != null) bed.WaterAt(hit, p.amount);
             return false;
         }
         p.clearTime -= dt;

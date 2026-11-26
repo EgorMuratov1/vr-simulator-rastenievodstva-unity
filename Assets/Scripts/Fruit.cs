@@ -10,6 +10,13 @@ public class Fruit : MonoBehaviour
     public string CropName;
     public int Price;
     public bool Used;
+    internal CarryBasket StoredIn { get; set; }
+
+    void Awake()
+    {
+        // A hand may release a fruit slightly inside another collider.
+        GetComponent<Rigidbody>().maxDepenetrationVelocity = .45f;
+    }
     public MeshCollider Hull { get; internal set; }
 
     internal static MeshCollider AddHull(GameObject visual)
@@ -25,14 +32,22 @@ public class Fruit : MonoBehaviour
 
     static readonly Vector3 TomatoSize = new Vector3(0.1105f, 0.102f, 0.1105f);
 
-    public static Vector3 SizeFor(CropInfo crop) => crop.Name == "Помидор" ? TomatoSize : Size;
+    public static Vector3 SizeFor(CropInfo crop)
+    {
+        if (crop.Name == "Морковь")
+        {
+            var carrot = Resources.Load<GameObject>("CarrotStages/Harvest");
+            return Vector3.Scale(carrot.GetComponent<MeshFilter>().sharedMesh.bounds.size, carrot.transform.localScale);
+        }
+        return crop.Name == "Помидор" ? TomatoSize : Size;
+    }
 
-    public static Fruit Spawn(CropInfo crop, int price, Vector3 position, Quaternion? rotation = null)
+    public static Fruit Spawn(CropInfo crop, int price, Vector3 position, Quaternion? rotation = null, Vector3? size = null)
     {
         var go = new GameObject("Плод: " + crop.Name);
         go.transform.SetPositionAndRotation(position, rotation ?? Quaternion.identity);
 
-        var visual = CreateVisual(crop, go.transform, SizeFor(crop));
+        var visual = CreateVisual(crop, go.transform, size ?? SizeFor(crop));
         var hull = AddHull(visual);
 
         var rb = go.AddComponent<Rigidbody>();
@@ -40,7 +55,7 @@ public class Fruit : MonoBehaviour
         rb.mass = 0.1f;
         rb.angularDamping = 4f;
 
-        var grab = go.AddComponent<XRGrabInteractable>();
+        var grab = go.AddComponent<FruitGrab>();
         grab.colliders.Clear();
         grab.colliders.Add(hull);
 
@@ -54,7 +69,9 @@ public class Fruit : MonoBehaviour
     public static GameObject CreateVisual(CropInfo crop, Transform parent, Vector3 size)
     {
         GameObject body;
-        if (crop.Name == "Помидор")
+        if (crop.Name == "Морковь")
+            body = Instantiate(Resources.Load<GameObject>("CarrotStages/Harvest"));
+        else if (crop.Name == "Помидор")
         {
             var ripe = Resources.Load<GameObject>("TomatoStages/Ripe");
             body = Object.Instantiate(ripe.transform.Find("Fruit1").gameObject);

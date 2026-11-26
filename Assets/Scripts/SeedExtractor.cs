@@ -15,8 +15,12 @@ public class SeedExtractor : MonoBehaviour
     readonly List<GameObject> _samples = new List<GameObject>();
     Transform _rotor, _paddles, _grip, _hand;
     Vector3 _handOffset;
+    Transform _handVisual;
+    Vector3 _visualRestPosition, _visualContact;
     float _lastAngle, _wheelDegrees;
     bool _tracking;
+    AudioSource crankSound, grindSound;
+    float crankSpeed;
     TextMesh _counter;
 
     public const int TurnsPerBatch = 3;
@@ -46,6 +50,8 @@ public class SeedExtractor : MonoBehaviour
         _rotor = model.Find("Rotor");
         _paddles = model.Find("HopperPaddles");
         PoseDrive();
+        crankSound = GreenhouseAudio.Loop(_rotor, "Crank");
+        grindSound = GreenhouseAudio.Loop(_paddles, "Grind");
         _grip = _rotor.Find("Handgrip");
         var hit = _grip.gameObject.AddComponent<CapsuleCollider>();
         hit.direction = 0;
@@ -53,8 +59,9 @@ public class SeedExtractor : MonoBehaviour
         hit.height = 0.072f;
         var grab = _grip.gameObject.AddComponent<XRSimpleInteractable>();
         grab.selectFilters.Add(new XRSelectFilterDelegate((interactor, _) =>
-            !(interactor is XRSocketInteractor) &&
-            (_hand == interactor.transform || Vector3.Distance(_grip.position, interactor.transform.position) <= 0.115f)));
+            interactor is XRBaseInputInteractor && (_hand != null
+                ? _hand == interactor.transform
+                : Vector3.Distance(_grip.position, interactor.transform.position) <= 0.115f)));
         grab.selectEntered.AddListener(StartTurning);
         grab.selectExited.AddListener(StopTurning);
 
@@ -100,7 +107,15 @@ public class SeedExtractor : MonoBehaviour
     {
         _startArc = 0f;
         _hand = args.interactorObject.transform;
-        _handOffset = transform.InverseTransformVector(_grip.position - _hand.position);
+        _handOffset = _rotor.parent.InverseTransformVector(_grip.position - _hand.position);
+        foreach (var visual in FindObjectsByType<ControllerHandVisual>(FindObjectsInactive.Exclude))
+        {
+            if (visual.transform.parent == null || !_hand.IsChildOf(visual.transform.parent)) continue;
+            _handVisual = visual.transform;
+            _visualRestPosition = _handVisual.localPosition;
+            _visualContact = _handVisual.InverseTransformPoint(_grip.position);
+            break;
+        }
         _tracking = false;
         ReadHandle();
     }
@@ -109,14 +124,22 @@ public class SeedExtractor : MonoBehaviour
     {
         if (_hand == args.interactorObject.transform)
         {
-            _hand = null;
-            _tracking = false;
+            ReleaseHand();
             GameSaver.RequestSave();
         }
     }
 
     void OnDisable()
     {
+        ReleaseHand();
+        GreenhouseAudio.Silence(crankSound);
+        GreenhouseAudio.Silence(grindSound);
+    }
+
+    void ReleaseHand()
+    {
+        if (_handVisual != null) _handVisual.localPosition = _visualRestPosition;
+        _handVisual = null;
         _hand = null;
         _tracking = false;
     }
@@ -135,29 +158,46 @@ public class SeedExtractor : MonoBehaviour
             RefreshCounter();
             GameSaver.RequestSave();
         }
-        if (_hand != null) ReadHandle();
+        crankSpeed = 0f;
+        if (_hand != null)
+        {
+            ReadHandle();
+            if (_handVisual != null)
+                _handVisual.position = _grip.position - _handVisual.TransformVector(_visualContact);
+        }
+        float motion = Mathf.InverseLerp(6f, 180f, crankSpeed);
+        crankSound.pitch = .76f + .44f * motion;
+        grindSound.pitch = .82f + .32f * motion;
+        GreenhouseAudio.SetLevel(crankSound, .40f * motion);
+        GreenhouseAudio.SetLevel(grindSound, _fruitCount > 0 ? .54f * motion : 0f);
         if (_sliding != null) AdvancePacket();
         else if (PacketsWaiting > 0) TryDispense();
         var cam = Camera.main;
         if (cam != null) _counter.transform.rotation = Quaternion.LookRotation(_counter.transform.position - cam.transform.position);
     }
 
-    void ReadHandle()
+    // Project onto the wheel plane. Axial drift and a larger hand circle do not break the grip.
+    static float ReadTurnDelta(Vector3 p, ref float lastAngle, ref bool tracking)
     {
-        // Use the tracked hand position, not the ray endpoint or wrist orientation.
-        var p = transform.InverseTransformPoint(_hand.position) + _handOffset - _rotor.localPosition;
-        float radius = new Vector2(p.y, p.z).magnitude;
-        if (Mathf.Abs(p.x - _grip.localPosition.x) > 0.095f || radius < 0.052f || radius > 0.15f)
+        const float centerDeadZone = 0.025f;
+        if (p.y * p.y + p.z * p.z < centerDeadZone * centerDeadZone)
         {
-            _tracking = false;
-            return;
+            tracking = false;
+            return 0f;
         }
         float angle = Mathf.Atan2(p.z, p.y) * Mathf.Rad2Deg;
-        float delta = _tracking ? Mathf.DeltaAngle(_lastAngle, angle) : 0f;
-        _lastAngle = angle;
-        _tracking = true;
-        // Ignore a tracking jump. Moving back along the same arc reverses progress.
-        if (Mathf.Abs(delta) > 90f || Mathf.Abs(delta) < 0.00001f) return;
+        float delta = tracking ? Mathf.DeltaAngle(lastAngle, angle) : 0f;
+        lastAngle = angle;
+        tracking = true;
+        return Mathf.Abs(delta) > 90f ? 0f : delta;
+    }
+
+    void ReadHandle()
+    {
+        var p = _rotor.parent.InverseTransformPoint(_hand.position) + _handOffset - _rotor.localPosition;
+        float delta = ReadTurnDelta(p, ref _lastAngle, ref _tracking);
+        if (Mathf.Abs(delta) < 0.00001f) return;
+        crankSpeed = Mathf.Abs(delta) / Mathf.Max(.00001f, Time.deltaTime);
         _wheelDegrees = Mathf.Repeat(_wheelDegrees + delta, 360f);
         PoseDrive();
         if (PacketsWaiting > 0 || _sliding != null) return;
@@ -200,6 +240,7 @@ public class SeedExtractor : MonoBehaviour
     bool IsAvailable(Fruit fruit)
     {
         if (fruit == null || fruit.Used || !fruit.gameObject.activeInHierarchy) return false;
+        if (CarryBasket.Instance != null && CarryBasket.Instance.Contains(fruit)) return false;
         var grab = fruit.GetComponent<XRGrabInteractable>();
         if (grab != null && grab.isSelected) return false;
         Vector3 p = transform.InverseTransformPoint(fruit.Hull.bounds.center);
@@ -344,6 +385,7 @@ public class SeedExtractor : MonoBehaviour
             _sliding.detectCollisions = false;
             _slideEnd = end;
             _slideTime = 0f;
+            GreenhouseAudio.Play("Paper", _packetStart.position, .38f);
             _outputs.Dequeue();
             GameSaver.RequestSave();
             return;

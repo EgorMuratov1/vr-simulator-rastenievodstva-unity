@@ -2,12 +2,12 @@ using Unity.XR.CoreUtils;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
-using UnityEngine.Rendering;
+using UnityEngine.XR.Interaction.Toolkit.Interactables;
 
 /// <summary>
 /// Сборка теплицы по утверждённому плану:
-///  • комната 4,4 × 4,4 м, стеклянные стены, двускатная крыша, дверь слева сзади;
-///  • три грядки дугой слева (верх 0,85 м, лунки через 0,95 м);
+///  • садовый павильон со скошенными углами, стеклянным фонарём и входом со стороны дорожки;
+///  • четыре грядки по плану теплицы;
 ///  • стол с инструментами по диагонали справа, бочка рядом;
 ///  • магазин на задней стене, щит над столом на передней;
 ///  • игрок (XR Origin) в центре комнаты.
@@ -17,10 +17,7 @@ using UnityEngine.Rendering;
 /// </summary>
 public static class GreenhouseSetup
 {
-    // ---- размеры комнаты ----
-    const float Half = 2.2f;                 // половина комнаты: стены на ±2,2 м
-    const float WallHeight = 2.3f;           // высота стен
-    const float RidgeHeight = 3.1f;          // конёк крыши
+    const string PavilionPath = "Assets/Models/GreenhouseDecor/GardenPavilion/GardenPavilion.prefab";
 
     // ---- грядки ----
     const float BedLength = 1.15f;
@@ -45,9 +42,6 @@ public static class GreenhouseSetup
     static readonly Vector3 ShopPosition = new Vector3(0f, 1.73f, -2.08f);
     static readonly Vector3 BoardPosition = new Vector3(0.42f, 1.88f, 2.10f);
 
-    const float DoorFrom = -1.55f;           // проём в задней стене
-    const float DoorTo = -0.75f;
-
     public static void Apply()
     {
         int group = Undo.GetCurrentGroup();
@@ -67,7 +61,7 @@ public static class GreenhouseSetup
         EditorSceneManager.MarkSceneDirty(EditorSceneManager.GetActiveScene());
         Undo.CollapseUndoOperations(group);
 
-        Debug.Log("[Теплица] Готово: комната 4,4 × 4,4 м, грядки дугой, стол справа, " +
+        Debug.Log("[Теплица] Готово: садовый павильон, грядки, стол справа, " +
                   "магазин на задней стене, щит на передней. Сохраните сцену (Ctrl+S).");
     }
 
@@ -92,6 +86,9 @@ public static class GreenhouseSetup
 
     static void BuildRoom()
     {
+        var pavilion = AssetDatabase.LoadAssetAtPath<GameObject>(PavilionPath);
+        if (pavilion == null) throw new System.InvalidOperationException("Не найден префаб павильона: " + PavilionPath);
+
         var old = GameObject.Find("Теплица");
         if (old != null) Undo.DestroyObjectImmediate(old);
 
@@ -99,122 +96,31 @@ public static class GreenhouseSetup
         Undo.RegisterCreatedObjectUndo(root, "Теплица");
         var t = root.transform;
 
-        Material floorMat = Mat("Теплица_Пол", new Color(0.55f, 0.53f, 0.48f));
-        Material frameMat = Mat("Теплица_Рама", new Color(0.57f, 0.35f, 0.20f));
-        Material glass = GlassMat();
-
-        Box(t, "Пол", new Vector3(0f, -0.05f, 0f), new Vector3(Half * 2f, 0.1f, Half * 2f), floorMat);
-
-        // стены: задняя с проёмом двери
-        GlassWall(t, "Стена левая", new Vector3(-Half, WallHeight / 2f, 0f),
-            new Vector3(0.02f, WallHeight, Half * 2f), glass);
-        GlassWall(t, "Стена правая", new Vector3(Half, WallHeight / 2f, 0f),
-            new Vector3(0.02f, WallHeight, Half * 2f), glass);
-        GlassWall(t, "Стена передняя", new Vector3(0f, WallHeight / 2f, Half),
-            new Vector3(Half * 2f, WallHeight, 0.02f), glass);
-
-        float leftWidth = DoorFrom + Half;
-        GlassWall(t, "Стена задняя слева", new Vector3(-Half + leftWidth / 2f, WallHeight / 2f, -Half),
-            new Vector3(leftWidth, WallHeight, 0.02f), glass);
-
-        float rightWidth = Half - DoorTo;
-        GlassWall(t, "Стена задняя справа", new Vector3(DoorTo + rightWidth / 2f, WallHeight / 2f, -Half),
-            new Vector3(rightWidth, WallHeight, 0.02f), glass);
-
-        // каркас
-        Beam(t, frameMat, "Стойка", new Vector3(-Half, WallHeight / 2f, -Half), new Vector3(0.08f, WallHeight, 0.08f));
-        Beam(t, frameMat, "Стойка", new Vector3(Half, WallHeight / 2f, -Half), new Vector3(0.08f, WallHeight, 0.08f));
-        Beam(t, frameMat, "Стойка", new Vector3(-Half, WallHeight / 2f, Half), new Vector3(0.08f, WallHeight, 0.08f));
-        Beam(t, frameMat, "Стойка", new Vector3(Half, WallHeight / 2f, Half), new Vector3(0.08f, WallHeight, 0.08f));
-        Beam(t, frameMat, "Стойка двери", new Vector3(DoorFrom, WallHeight / 2f, -Half), new Vector3(0.07f, WallHeight, 0.07f));
-        Beam(t, frameMat, "Стойка двери", new Vector3(DoorTo, WallHeight / 2f, -Half), new Vector3(0.07f, WallHeight, 0.07f));
-
-        Beam(t, frameMat, "Балка", new Vector3(0f, WallHeight, -Half), new Vector3(Half * 2f, 0.08f, 0.08f));
-        Beam(t, frameMat, "Балка", new Vector3(0f, WallHeight, Half), new Vector3(Half * 2f, 0.08f, 0.08f));
-        Beam(t, frameMat, "Балка", new Vector3(-Half, WallHeight, 0f), new Vector3(0.08f, 0.08f, Half * 2f));
-        Beam(t, frameMat, "Балка", new Vector3(Half, WallHeight, 0f), new Vector3(0.08f, 0.08f, Half * 2f));
-        Beam(t, frameMat, "Конёк", new Vector3(0f, RidgeHeight, 0f), new Vector3(0.09f, 0.07f, Half * 2f));
-
-        float slope = Mathf.Atan2(RidgeHeight - WallHeight, Half) * Mathf.Rad2Deg;
-        float slopeLength = Mathf.Sqrt(Half * Half + (RidgeHeight - WallHeight) * (RidgeHeight - WallHeight));
-
-        GlassWall(t, "Крыша левая", new Vector3(-Half / 2f, (WallHeight + RidgeHeight) / 2f, 0f),
-            new Vector3(slopeLength, 0.02f, Half * 2f), glass, Quaternion.Euler(0f, 0f, slope));
-        GlassWall(t, "Крыша правая", new Vector3(Half / 2f, (WallHeight + RidgeHeight) / 2f, 0f),
-            new Vector3(slopeLength, 0.02f, Half * 2f), glass, Quaternion.Euler(0f, 0f, -slope));
-
-        foreach (float z in new[] { -Half, 0f, Half })
-        {
-            Beam(t, frameMat, "Стропило", new Vector3(-Half / 2f, (WallHeight + RidgeHeight) / 2f, z),
-                new Vector3(slopeLength, 0.06f, 0.06f), Quaternion.Euler(0f, 0f, slope));
-            Beam(t, frameMat, "Стропило", new Vector3(Half / 2f, (WallHeight + RidgeHeight) / 2f, z),
-                new Vector3(slopeLength, 0.06f, 0.06f), Quaternion.Euler(0f, 0f, -slope));
-        }
-
-        Gable(t, -Half, glass);
-        Gable(t, Half, glass);
+        PrefabUtility.InstantiatePrefab(pavilion, t);
 
         // свет внутри: солнце проходит сквозь стекло, но у задней стены темно
         var lampGo = new GameObject("Свет теплицы");
         lampGo.transform.SetParent(t, false);
         lampGo.transform.localPosition = new Vector3(0f, 2.55f, 0f);
         var lamp = lampGo.AddComponent<Light>();
-        lamp.type = LightType.Point;
+        lampGo.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+        lamp.type = LightType.Spot;
+        lamp.spotAngle = 148f;
+        lamp.innerSpotAngle = 112f;
+        lamp.renderMode = LightRenderMode.ForcePixel;
         lamp.range = 8f;
         lamp.intensity = 1.1f;
         lamp.color = new Color(1f, 0.96f, 0.88f);
-        lamp.shadows = LightShadows.None;
+        lamp.shadows = LightShadows.Soft;
+        lamp.shadowCustomResolution = 2048;
+        lamp.shadowStrength = 0.85f;
+        lamp.shadowBias = 0.025f;
+        lamp.shadowNormalBias = 0.22f;
         var shade = new GameObject("Pendant", typeof(MeshFilter), typeof(MeshRenderer));
         shade.transform.SetParent(lampGo.transform, false);
-        shade.transform.localPosition = Vector3.up * 0.07f;
+        shade.transform.localRotation = Quaternion.Inverse(lampGo.transform.localRotation);
+        shade.transform.localPosition = Vector3.back * 0.07f;
         ApplyDecor(shade.transform, "Pendant");
-        ApplyDecor(t.Find("Пол"), "EarthFloor");
-    }
-
-    static void GlassWall(Transform parent, string name, Vector3 position, Vector3 scale, Material glass,
-        Quaternion? rotation = null)
-    {
-        var go = Box(parent, name, position, scale, glass);
-        if (rotation.HasValue) go.transform.localRotation = rotation.Value;
-        var renderer = go.GetComponent<Renderer>();
-        renderer.shadowCastingMode = ShadowCastingMode.Off;
-        renderer.receiveShadows = false;
-    }
-
-    static void Beam(Transform parent, Material material, string name, Vector3 position, Vector3 scale,
-        Quaternion? rotation = null)
-    {
-        var go = Box(parent, name, position, scale, material, false);
-        if (rotation.HasValue) go.transform.localRotation = rotation.Value;
-    }
-
-    /// <summary>Фронтон: треугольник между стеной и коньком. Делаем две односторонние копии.</summary>
-    static void Gable(Transform parent, float z, Material glass)
-    {
-        float height = RidgeHeight - WallHeight;
-        for (int side = 0; side < 2; side++)
-        {
-            var go = new GameObject(side == 0 ? "Фронтон внутрь" : "Фронтон наружу");
-            go.transform.SetParent(parent, false);
-            go.transform.localPosition = new Vector3(0f, WallHeight, z + (side == 0 ? -0.012f : 0.012f));
-
-            var mesh = new Mesh { name = "Фронтон" };
-            mesh.vertices = new[]
-            {
-                new Vector3(-Half, 0f, 0f),
-                new Vector3(Half, 0f, 0f),
-                new Vector3(0f, height, 0f),
-            };
-            // (0,1,2) смотрит в +Z, (0,2,1) — в -Z
-            mesh.triangles = side == 0 ? new[] { 0, 2, 1 } : new[] { 0, 1, 2 };
-            mesh.RecalculateNormals();
-
-            go.AddComponent<MeshFilter>().sharedMesh = mesh;
-            var renderer = go.AddComponent<MeshRenderer>();
-            renderer.sharedMaterial = glass;
-            renderer.shadowCastingMode = ShadowCastingMode.Off;
-            renderer.receiveShadows = false;
-        }
     }
 
     // ------------------------------------------------------------ игрок
@@ -363,6 +269,14 @@ public static class GreenhouseSetup
 
         ApplyDecor(t.Find("Тумба"), "BedBoards");
         t.Find("Борт").GetComponent<Renderer>().enabled = false;
+        // Bake the stationary board and trim meshes. The planting trigger stays independent.
+        foreach (Transform part in t)
+        {
+            if (!part.TryGetComponent<MeshFilter>(out var mesh) || mesh.sharedMesh == null ||
+                !part.TryGetComponent<MeshRenderer>(out var renderer) || !renderer.enabled ||
+                part.GetComponent<Collider>() != null) continue;
+            part.gameObject.AddComponent<MeshCollider>().sharedMesh = mesh.sharedMesh;
+        }
         EnsureSlots(bed, t);
     }
 
@@ -479,16 +393,48 @@ public static class GreenhouseSetup
         var table = GameObject.Find("Стол с инвентарём");
         if (table == null) return;
 
-        var tools = Object.FindObjectsByType<CareTool>(FindObjectsSortMode.None);
+        var tools = System.Array.FindAll(Object.FindObjectsByType<CareTool>(FindObjectsSortMode.None),
+            tool => !tool.RefillSack);
         System.Array.Sort(tools, (a, b) => string.CompareOrdinal(a.name, b.name));
 
         for (int i = 0; i < tools.Length; i++)
         {
             var t = tools[i].transform;
             Undo.SetTransformParent(t, table.transform, "Инструмент на стол");
-            t.localPosition = new Vector3(-0.32f + i * 0.32f, TableTop + 0.07f, 0.14f);
+            t.localPosition = new Vector3(-0.32f + i * 0.32f, TableTop + 0.12f, 0.14f);
             t.localRotation = Quaternion.Euler(0f, 0f, (i - 1) * 10f);
         }
+
+        const string sackName = "Запас удобрения";
+        var sack = table.transform.Find(sackName);
+        if (sack == null)
+        {
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Models/Удобрение.prefab");
+            sack = ((GameObject)PrefabUtility.InstantiatePrefab(prefab, table.transform)).transform;
+            Undo.RegisterCreatedObjectUndo(sack.gameObject, sackName);
+            sack.name = sackName;
+        }
+        var stock = sack.GetComponent<CareTool>();
+        stock.RefillSack = true;
+        stock.Uses = -1;
+        var shell = sack.Find("KraftSack");
+        var mesh = shell.GetComponent<MeshFilter>();
+        var renderer = shell.GetComponent<MeshRenderer>();
+        Undo.RecordObject(mesh, sackName);
+        Undo.RecordObject(renderer, sackName);
+        mesh.sharedMesh = AssetDatabase.LoadAssetAtPath<Mesh>("Assets/Models/GardenTools/ReserveSack.asset");
+        renderer.sharedMaterial = AssetDatabase.LoadAssetAtPath<Material>("Assets/Models/GardenTools/FertilizerReserve.mat");
+        PrefabUtility.RecordPrefabInstancePropertyModifications(mesh);
+        PrefabUtility.RecordPrefabInstancePropertyModifications(renderer);
+        var grab = sack.GetComponent<XRGrabInteractable>();
+        GrabSetup.AnyGrabPoint(grab);
+        PrefabUtility.RecordPrefabInstancePropertyModifications(grab);
+        sack.localScale = Vector3.one * 1.65f;
+        sack.localRotation = Quaternion.identity;
+        sack.localPosition = new Vector3(.135f, TableTop + .173f, -.14f);
+        PrefabUtility.RecordPrefabInstancePropertyModifications(stock);
+        PrefabUtility.RecordPrefabInstancePropertyModifications(sack);
+        PrefabUtility.RecordPrefabInstancePropertyModifications(sack.gameObject);
     }
 
     // ------------------------------------------------------------ прочее
@@ -574,23 +520,6 @@ public static class GreenhouseSetup
 
         if (mat.HasProperty("_Color")) mat.SetColor("_Color", color);
         if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", color);
-        EditorUtility.SetDirty(mat);
-        return mat;
-    }
-
-    static Material GlassMat()
-    {
-        var mat = Mat("Теплица_Стекло", new Color(0.72f, 0.88f, 0.95f, 0.16f));
-        mat.SetOverrideTag("RenderType", "Transparent");
-        mat.SetFloat("_Mode", 3f);
-        mat.SetInt("_SrcBlend", (int)BlendMode.SrcAlpha);
-        mat.SetInt("_DstBlend", (int)BlendMode.OneMinusSrcAlpha);
-        mat.SetInt("_ZWrite", 0);
-        mat.DisableKeyword("_ALPHATEST_ON");
-        mat.EnableKeyword("_ALPHABLEND_ON");
-        mat.DisableKeyword("_ALPHAPREMULTIPLY_ON");
-        mat.renderQueue = (int)RenderQueue.Transparent;
-        if (mat.HasProperty("_Glossiness")) mat.SetFloat("_Glossiness", 0.85f);
         EditorUtility.SetDirty(mat);
         return mat;
     }

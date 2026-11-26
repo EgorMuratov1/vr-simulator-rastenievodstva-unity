@@ -10,6 +10,23 @@ internal sealed class FertilizerFill
         new Vector2(.03772f,.020f), new Vector2(-.0368f,.020f), new Vector2(-.046f,.013f),
         new Vector2(-.046f,-.0136f), new Vector2(-.0368f,-.020f)
     };
+
+    // t <= 1 means the grain reaches the opening during this step. A larger t lets it
+    // approach through the few millimetres of grab collider above the paper rim.
+    public static bool AimedIntoMouth(Vector3 from, Vector3 to, out float t)
+    {
+        t = 0f;
+        if (from.y < Lip || from.y <= to.y) return false;
+        t = (from.y - Lip) / (from.y - to.y);
+        var point = Vector3.LerpUnclamped(from, to, t);
+        for (int i = 0; i < Rim.Length; i++)
+        {
+            var a = Rim[i];
+            var edge = Rim[(i + 1) % Rim.Length] - a;
+            if (edge.x * (point.z - a.y) < edge.y * (point.x - a.x)) return false;
+        }
+        return true;
+    }
     readonly Vector3[][] faces = new Vector3[10][];
     readonly Vector3[] clipped = new Vector3[12];
     readonly List<Vector3> cut = new List<Vector3>(12), vertices = new List<Vector3>(80);

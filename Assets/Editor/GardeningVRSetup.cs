@@ -429,25 +429,55 @@ public static class GardeningVRSetup
         can.transform.SetParent(parent, false);
         can.transform.localPosition = new Vector3(0.72f, 0.95f, 0.25f);
 
-        var collider = can.AddComponent<BoxCollider>();
-        collider.size = new Vector3(0.26f, 0.378f, 0.26f);
-        collider.center = new Vector3(0f, 0.014f, 0f);
         var rb = can.AddComponent<Rigidbody>();
         rb.mass = 0.8f;
-        GrabSetup.AnyGrabPoint(can.AddComponent<XRGrabInteractable>());
+        rb.useGravity = true;
+        rb.interpolation = RigidbodyInterpolation.Interpolate;
+        rb.collisionDetectionMode = CollisionDetectionMode.ContinuousSpeculative;
 
-        void AddPart(string label, string meshName)
+        GameObject AddPart(string label, string meshName)
         {
             var part = new GameObject(label);
             part.transform.SetParent(can.transform, false);
             part.AddComponent<MeshFilter>().sharedMesh =
                 AssetDatabase.LoadAssetAtPath<Mesh>($"Assets/Models/WateringCan/{meshName}.asset");
             part.AddComponent<MeshRenderer>().sharedMaterial = metal;
+            if (meshName != "Handle")
+            {
+                var hull = part.AddComponent<MeshCollider>();
+                hull.convex = true;
+                hull.sharedMesh = part.GetComponent<MeshFilter>().sharedMesh;
+            }
+            return part;
         }
 
         AddPart("Корпус", "Body");
         AddPart("Носик", "Spout");
-        AddPart("Ручка", "Handle");
+        var handle = AddPart("Ручка", "Handle");
+        var mount = Vector3.up * .061f;
+        handle.transform.localRotation = Quaternion.Euler(56f, 0f, 0f);
+        handle.transform.localPosition = mount - handle.transform.localRotation * mount;
+
+        // Separate contact shapes leave room for the tap and the hand inside the arch.
+        void HandleContact(float x, float y, float width, float height)
+        {
+            var box = handle.AddComponent<BoxCollider>();
+            box.center = new Vector3(x, y, 0f);
+            box.size = new Vector3(width, height, 0.032f);
+        }
+        HandleContact(0f, 0.198f, 0.094f, 0.028f);
+        for (int side = -1; side <= 1; side += 2)
+        {
+            HandleContact(side * 0.062f, 0.171f, 0.038f, 0.052f);
+            HandleContact(side * 0.088f, 0.108f, 0.028f, 0.089f);
+        }
+        var grab = can.AddComponent<XRGrabInteractable>();
+        GrabSetup.AnyGrabPoint(grab);
+        grab.movementType = XRBaseInteractable.MovementType.VelocityTracking;
+        grab.limitLinearVelocity = true;
+        grab.maxLinearVelocityDelta = 4f;
+        grab.limitAngularVelocity = true;
+        grab.maxAngularVelocityDelta = 12f;
 
         var water = new GameObject("Поток воды");
         water.transform.SetParent(can.transform, false);
@@ -473,7 +503,7 @@ public static class GardeningVRSetup
         counterText.anchor = TextAnchor.MiddleCenter;
         counterText.alignment = TextAlignment.Center;
         counterText.color = new Color(0.1f, 0.35f, 0.1f);
-        counterText.text = "Урожай: 0";
+        counterText.text = "Монеты: 30\nКристаллы: 0\nСобрано: 0 · Продано: 0";
         SetupTextFont(counterText);
 
         var hint = new GameObject("Подсказка");

@@ -1,11 +1,11 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.XR.Interaction.Toolkit.Interactors;
 
 /// <summary>
 /// Растение в VR-симуляторе растениеводства.
 /// 20 уровней роста. На рубежах 4/8/12/16/20 рост встаёт, пока игрок не выполнит
-/// два действия ухода из цикла культуры. Растёт только при наличии воды.
+/// назначенные действия ухода. Растёт только при наличии воды.
 /// Собирается в любой момент: направьте луч контроллера и нажмите A/X (см. HarvestInput).
 /// </summary>
 [RequireComponent(typeof(CapsuleCollider))]
@@ -30,6 +30,7 @@ public class Plant : MonoBehaviour
     public float Water { get; private set; }
     public Stage CurrentStage { get; private set; } = Stage.Seed;
     public bool NeedsCare => _pending.Count > 0;
+    public bool NeedsPruning => _pending.Contains(CareAction.Prune);
     public IReadOnlyList<CareAction> PendingCare => _pending;
     public bool IsRipe => Level >= MaxLevel && !NeedsCare;
     public float Progress => _progress;
@@ -41,6 +42,22 @@ public class Plant : MonoBehaviour
     public float ModelHeight => _model != null ? _model.Height : 0.5f;
 
     readonly List<CareAction> _pending = new List<CareAction>();
+    int _prunedParts;
+    int _pulledPlants;
+    bool _pullTargetsBuilt;
+    public int PullsRemaining
+    {
+        get
+        {
+            int remaining = 0;
+            for (int i = 0; i < GardenPullTarget.Count; i++)
+                if ((_pulledPlants & (1 << i)) == 0) remaining++;
+            return remaining;
+        }
+    }
+
+    public bool NeedsAction(CareAction action) => _pending.Contains(action);
+    public int CutsRemaining => PruningTarget.Remaining(_prunedParts);
     float _progress;
     readonly HashSet<int> _picked = new HashSet<int>();
     public bool HarvestFinished { get; private set; }
@@ -50,6 +67,7 @@ public class Plant : MonoBehaviour
     public void RecordPick(int slot)
     {
         if (!CanPick(slot) || !_picked.Add(slot)) return;
+        GardenManager.Instance?.RecordHarvest(1);
         if (Yield().Fruits == 0)
         {
             HarvestFinished = true;
@@ -69,6 +87,9 @@ public class Plant : MonoBehaviour
         capsule.height = 0.6f;
         capsule.radius = 0.18f;
         capsule.isTrigger = false;
+        // Remain visible to the tool, water and pointer raycasts without generating solver contacts.
+        capsule.excludeLayers = ~0;
+        capsule.layerOverridePriority = 100;
 
         _visual = new GameObject("Visual").transform;
         _visual.SetParent(transform, false);
@@ -95,6 +116,18 @@ public class Plant : MonoBehaviour
 
         _pending.Clear();
         foreach (int action in save.pendingCare) _pending.Add((CareAction)action);
+        bool skippedOldPruning = crop.Name == "Морковь" && _pending.Remove(CareAction.Prune);
+        _pullTargetsBuilt = false;
+        _pulledPlants = save.hasCarrotHandCare ? save.pulledPlants & ((1 << GardenPullTarget.Count) - 1) : 0;
+        if (crop.Name == "Морковь" && !save.hasCarrotHandCare && (NeedsCare || skippedOldPruning))
+        {
+            // Only migrate unfinished milestones. Keep care that was already completed.
+            if (Level == 8) _pending.Insert(0, CareAction.Thin);
+            if (Level == 12 && _pending.Remove(CareAction.Spray)) _pending.Insert(0, CareAction.Weed);
+            if (Level == 16 && _pending.Remove(CareAction.Spray))
+                _pending.Add(CareAction.Water);
+        }
+        _prunedParts = NeedsPruning ? save.prunedParts & PruningTarget.AllParts : 0;
 
         var rolls = new List<StatRoll>();
         foreach (var roll in save.rolls)
@@ -107,6 +140,12 @@ public class Plant : MonoBehaviour
 
         Stats = new PlantStats();
         Stats.Restore(save.startedWith4, save.maxStats, rolls, pool);
+        if (skippedOldPruning)
+        {
+            // Grant the usual milestone reward if all the remaining care was already done.
+            if (!NeedsCare) Stats.RollMilestone(crop.Tier);
+            GameSaver.RequestSave();
+        }
         if (save.pickedSlots != null)
             foreach (int slot in save.pickedSlots)
                 if (slot >= 0 && slot < Stats.FruitCount(crop)) _picked.Add(slot);
@@ -127,6 +166,9 @@ public class Plant : MonoBehaviour
             crop = Crop.Name,
             level = Level,
             progress = _progress,
+            prunedParts = _prunedParts,
+            hasCarrotHandCare = Crop.Name == "Морковь",
+            pulledPlants = _pulledPlants,
             water = Water,
             startedWith4 = Stats.StartedWith4,
             maxStats = Stats.MaxStats,
@@ -198,6 +240,8 @@ public class Plant : MonoBehaviour
     /// <summary>Выполнить действие ухода. Возвращает false, если оно сейчас не нужно.</summary>
     public bool ApplyCare(CareAction action)
     {
+        if (action == CareAction.Prune && CutsRemaining != 0) return false;
+        if ((action == CareAction.Thin || action == CareAction.Weed) && PullsRemaining != 0) return false;
         if (!_pending.Remove(action)) return false;
 
         if (!NeedsCare)
@@ -206,6 +250,33 @@ public class Plant : MonoBehaviour
         }
 
         GameSaver.RequestSave();
+        return true;
+    }
+
+    public bool CanPull(CareAction action, int part)
+    {
+        return !HarvestFinished && (action == CareAction.Thin || action == CareAction.Weed) &&
+            _pending.Contains(action) && part >= 0 && part < GardenPullTarget.Count &&
+            (_pulledPlants & (1 << part)) == 0;
+    }
+
+    public bool RecordPull(CareAction action, int part)
+    {
+        if (!CanPull(action, part)) return false;
+        _pulledPlants |= 1 << part;
+        if (PullsRemaining == 0) ApplyCare(action);
+        else GameSaver.RequestSave();
+        return true;
+    }
+
+    public bool RecordCut(int part)
+    {
+        if (HarvestFinished || !NeedsPruning || part < 0 || part >= PruningTarget.PartCount) return false;
+        int bit = 1 << part;
+        if ((_prunedParts & bit) != 0) return false;
+        _prunedParts |= bit;
+        if (CutsRemaining == 0) ApplyCare(CareAction.Prune);
+        else GameSaver.RequestSave();
         return true;
     }
 
@@ -220,6 +291,7 @@ public class Plant : MonoBehaviour
         if (HarvestFinished) return;
         HarvestFinished = true;
         var result = Yield();
+        if (result.Fruits > 0) GreenhouseAudio.Play("Pick", transform.position, .55f);
         var basket = FruitBasket.Find();
 
         for (int i = 0; i < result.Fruits; i++)
@@ -229,6 +301,7 @@ public class Plant : MonoBehaviour
                 + new Vector3((i - (result.Fruits - 1) * 0.5f) * 0.08f, 0.8f, 0f));
         }
 
+        GardenManager.Instance?.RecordHarvest(result.Fruits);
         GameSaver.RequestSave();
         Destroy(gameObject);
     }
@@ -242,8 +315,11 @@ public class Plant : MonoBehaviour
     {
         _progress = 0f;
         int index = Level / MilestoneStep - 1;
+        _prunedParts = 0;
+        _pulledPlants = 0;
+        _pullTargetsBuilt = false;
         _pending.Clear();
-        _pending.AddRange(CropCatalog.CareForMilestone(index));
+        _pending.AddRange(CropCatalog.CareForMilestone(index, Crop));
     }
 
     void RefreshStage()
@@ -312,7 +388,17 @@ public class Plant : MonoBehaviour
         {
             float health = Mathf.Clamp01(Water * 2f) * 0.5f + growth * 0.5f;
             if (HarvestFinished || _model.HandHarvestReady) return;
-            _model.Apply(CurrentStage, health, Crop.Name == "Помидор" ? Stats.FruitCount(Crop) : int.MaxValue);
+            bool usesYieldModel = Crop.Name == "Помидор" || Crop.Name == "Морковь";
+            _model.Apply(CurrentStage, health, usesYieldModel ? Stats.FruitCount(Crop) : int.MaxValue);
+            _model.UpdatePruning(this, NeedsPruning, _prunedParts);
+            if (!_pullTargetsBuilt && Crop.Name == "Морковь")
+            {
+                _pullTargetsBuilt = true;
+                var action = NeedsAction(CareAction.Thin) ? CareAction.Thin : CareAction.Weed;
+                for (int i = 0; i < GardenPullTarget.Count; i++)
+                    if (CanPull(action, i))
+                        GardenPullTarget.Create(this, action, i, _model.CarrotCarePosition(action, i));
+            }
             if (IsRipe) _model.PrepareHandHarvest(this, Stats.FruitCount(Crop));
         }
     }

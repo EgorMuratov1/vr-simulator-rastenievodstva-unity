@@ -15,6 +15,7 @@ public class WaterStream : MonoBehaviour
     static readonly Vector3 SprayAxis = new Vector3(0.66f, 0.751265f, 0f).normalized;
     static readonly Vector3 FaceCenter = new Vector3(0.087f, -0.090f, 0f) + SprayAxis * 0.239f;
     RimSpill spray;
+    AudioSource pourSound;
     readonly Vector3[] previousHole = new Vector3[HoleCount];
     readonly bool[] emitting = new bool[HoleCount];
     readonly Vector3[] holes = new Vector3[HoleCount];
@@ -32,6 +33,7 @@ public class WaterStream : MonoBehaviour
     void Awake()
     {
         Can = transform.parent;
+        pourSound = GreenhouseAudio.Loop(Can, "Pour", FaceCenter);
         grab = Can.GetComponent<XRGrabInteractable>();
         Water = Capacity;
         var oldMarker = GetComponent<Collider>();
@@ -76,6 +78,7 @@ public class WaterStream : MonoBehaviour
     void OnEnable() => Active.Add(this);
     void OnDisable()
     {
+        GreenhouseAudio.Silence(pourSound);
         Active.Remove(this);
         spilling = false;
         incoming = 0f;
@@ -95,6 +98,13 @@ public class WaterStream : MonoBehaviour
         point = origin + Vector3.down * drop;
         Vector3 local = Can.InverseTransformPoint(point);
         return local.x * local.x + local.z * local.z <= 0.065f * 0.065f;
+    }
+
+    internal void EmptyForRehearsal()
+    {
+        Water = 0f;
+        incoming = 0f;
+        UpdatePercent();
     }
 
     public void Refill(float amount)
@@ -163,6 +173,8 @@ public class WaterStream : MonoBehaviour
         }
         float strength = Mathf.Clamp01(Mathf.Max(Mathf.Sqrt(fraction) * 2.5f,
             overCapacity / Mathf.Max(0.00001f, dt * Capacity * 0.25f)));
+        float flow = (amount + spilled) / Mathf.Max(.00001f, dt);
+        GreenhouseAudio.SetLevel(pourSound, .55f * Mathf.Sqrt(Mathf.Clamp01(flow)));
         overflow.Step(dt, lip, outward * (0.22f + strength * 0.40f) + Can.up * 0.12f,
             spilled, strength);
         UpdatePercent();

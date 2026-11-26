@@ -33,14 +33,6 @@ public static class GrowthCoreSetup
         CreateTool("Инструмент: секатор", "Секатор", origin + new Vector3(1.0f, 0.5f, 0.3f));
         CreateTool("Инструмент: опрыскиватель", "Опрыскиватель", origin + new Vector3(1.0f, 0.5f, 0.6f));
 
-        foreach (var stream in Object.FindObjectsByType<WaterStream>(FindObjectsSortMode.None))
-        {
-            var body = stream.GetComponentInParent<Rigidbody>();
-            if (body == null) continue;
-            body.useGravity = false;
-            body.isKinematic = true;
-        }
-
         EditorSceneManager.MarkSceneDirty(EditorSceneManager.GetActiveScene());
         Debug.Log("Ядро роста: типы грядок назначены (" + beds.Length + " шт.), бочка и 3 инструмента созданы или обновлены. Передвиньте их на стол и к грядкам.");
     }
@@ -72,6 +64,9 @@ public static class GrowthCoreSetup
         const string folder = "Assets/Models/WaterBarrel/";
         barrel.GetComponent<MeshFilter>().sharedMesh = AssetDatabase.LoadAssetAtPath<Mesh>(folder + "WaterBarrel.asset");
         barrel.GetComponent<MeshRenderer>().sharedMaterial = AssetDatabase.LoadAssetAtPath<Material>(folder + "BarrelMetal.mat");
+        var shell = barrel.GetComponent<MeshCollider>();
+        if (shell == null) shell = barrel.AddComponent<MeshCollider>();
+        shell.sharedMesh = barrel.GetComponent<MeshFilter>().sharedMesh;
         var reservoir = barrel.GetComponent<WaterBarrel>();
         reservoir.EnsureHandle();
         reservoir.EnsureLid();

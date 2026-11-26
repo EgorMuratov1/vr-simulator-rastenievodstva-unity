@@ -57,7 +57,7 @@ public sealed class SaleCrate : MonoBehaviour
         interactable.selectEntered.AddListener(BeginPull);
         interactable.selectExited.AddListener(Release);
         speaker = gameObject.AddComponent<AudioSource>();
-        speaker.playOnAwake=false; speaker.spatialBlend=1f; speaker.minDistance=.45f; speaker.maxDistance=5f;
+        speaker.playOnAwake=false; speaker.spatialBlend=1f; speaker.minDistance=.85f; speaker.maxDistance=7f; speaker.dopplerLevel=0f;
         click=Resources.Load<AudioClip>("MarketScale/Ratchet"); bell=Resources.Load<AudioClip>("MarketScale/SaleBell");
         var label = new GameObject("Sale receipt");
         label.transform.SetParent(model,false);
@@ -100,13 +100,14 @@ public sealed class SaleCrate : MonoBehaviour
         var fruit=other.GetComponentInParent<Fruit>();
         if (fruit==null || cycling || load.Contains(fruit) || !IsOnPan(fruit)) return;
         load.Add(fruit);
-        if (click!=null) speaker.PlayOneShot(click,.30f);
+        if (click!=null) speaker.PlayOneShot(click,.50f);
         GameSaver.RequestSave();
     }
 
     public bool IsOnPan(Fruit fruit)
     {
         if (fruit==null || fruit.Used || fruit.Hull==null || cycling || !fruit.gameObject.activeInHierarchy) return false;
+        if (CarryBasket.Instance != null && CarryBasket.Instance.Contains(fruit)) return false;
         var grab=fruit.GetComponent<XRGrabInteractable>();
         if (grab!=null && grab.isSelected) return false;
         var p=pan.InverseTransformPoint(fruit.Hull.bounds.center);
@@ -205,7 +206,7 @@ public sealed class SaleCrate : MonoBehaviour
     {
         var garden=GardenManager.Instance;
         if (load.Count==0 || garden==null || quote>int.MaxValue-(long)garden.Coins ||
-            load.Count>int.MaxValue-(long)garden.Harvested) return false;
+            load.Count>long.MaxValue-garden.Sold) return false;
         for (int i=0;i<load.Count;i++)
         {
             var f=load[i];

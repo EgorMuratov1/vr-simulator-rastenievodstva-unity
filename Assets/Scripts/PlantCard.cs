@@ -35,7 +35,12 @@ public class PlantCard : MonoBehaviour
     readonly List<Text> _statProcTexts = new List<Text>();
 
     float _nextRefresh = -1f;
-    bool _visible;
+    GameObject _details;
+    Image _marker;
+    RectTransform _badge;
+    enum Hint { None, Water, Feed, Prune, Spray, Thin, Weed, Harvest }
+    Hint _shownHint;
+    static readonly Sprite[] hintSprites = new Sprite[(int)Hint.Harvest + 1];
 
     public static PlantCard Attach(Plant plant)
     {
@@ -49,6 +54,11 @@ public class PlantCard : MonoBehaviour
     {
         if (_canvas != null) Destroy(_canvas.gameObject);
         _canvas = null;
+        _stars.Clear();
+        _statNames.Clear();
+        _statValues.Clear();
+        _statProcs.Clear();
+        _statProcTexts.Clear();
         Build(_plant);
     }
 
@@ -77,7 +87,9 @@ public class PlantCard : MonoBehaviour
         _canvas.renderMode = RenderMode.WorldSpace;
         _canvas.sortingOrder = 5;
 
-        var bg = NewRect(_root, "Фон", 0f, 0f, Width, height);
+        var panel = NewRect(_root, "Подробности", 0f, 0f, Width, height);
+        _details = panel.gameObject;
+        var bg = NewRect(panel, "Фон", 0f, 0f, Width, height);
         bg.anchorMin = Vector2.zero;
         bg.anchorMax = Vector2.one;
         bg.offsetMin = Vector2.zero;
@@ -85,25 +97,25 @@ public class PlantCard : MonoBehaviour
         MakeImage(bg, Round(16), new Color(0.075f, 0.16f, 0.135f, 0.96f), true);
 
         // заголовок и тип грядки
-        _title = MakeText(NewRect(_root, "Название", Pad, 6f, Width - Pad * 2f, 36f), "", 27, Color.white,
+        _title = MakeText(NewRect(panel, "Название", Pad, 6f, Width - Pad * 2f, 36f), "", 27, Color.white,
             TextAnchor.MiddleLeft, FontStyle.Bold);
-        _cat = MakeText(NewRect(_root, "Тип", Pad, 44f, 210f, 24f), "", 14, new Color(0.72f, 0.86f, 0.78f),
+        _cat = MakeText(NewRect(panel, "Тип", Pad, 44f, 210f, 24f), "", 14, new Color(0.72f, 0.86f, 0.78f),
             TextAnchor.MiddleLeft);
 
-        var iconRect = NewRect(_root, "Значок", Width - Pad - 26f, 40f, 26f, 26f);
+        var iconRect = NewRect(panel, "Значок", Width - Pad - 26f, 40f, 26f, 26f);
         _iconBg = MakeImage(iconRect, Round(6), new Color(1f, 1f, 1f, 0.14f), true);
         var iconInner = NewRect(iconRect, "Символ", 4f, 4f, 18f, 18f);
         _iconImage = MakeImage(iconInner, Star(), new Color(0.96f, 0.76f, 0.29f));
 
         // плашка: уровень слева, цена справа
-        var band = NewRect(_root, "Плашка", Pad, 76f, Width - Pad * 2f, 34f);
+        var band = NewRect(panel, "Плашка", Pad, 76f, Width - Pad * 2f, 34f);
         MakeImage(band, Round(7), new Color(1f, 1f, 1f, 0.13f), true);
 
         _level = MakeText(NewRect(band, "Уровень", 10f, 0f, 160f, 34f), "", 22, Color.white, TextAnchor.MiddleLeft);
         _price = MakeText(NewRect(band, "Цена", 160f, 0f, 312f - 160f - 10f, 34f), "", 22, Color.white,
             TextAnchor.MiddleRight);
 
-        var bar = NewRect(_root, "Полоса", Pad + 1f, 116f, Width - Pad * 2f - 2f, 4f);
+        var bar = NewRect(panel, "Полоса", Pad + 1f, 116f, Width - Pad * 2f - 2f, 4f);
         MakeImage(bar, Round(2), new Color(0f, 0f, 0f, 0.35f), true);
         var fillRect = NewRect(bar, "Заполнение", 0f, 0f, Width - Pad * 2f - 2f, 4f);
         fillRect.anchorMin = Vector2.zero;
@@ -117,7 +129,7 @@ public class PlantCard : MonoBehaviour
         // звёзды ряда
         for (int i = 0; i < 5; i++)
         {
-            var star = NewRect(_root, "Звезда " + (i + 1), Pad + i * 27f, 130f, 23f, 23f);
+            var star = NewRect(panel, "Звезда " + (i + 1), Pad + i * 27f, 130f, 23f, 23f);
             _stars.Add(MakeImage(star, Star(), Color.gray));
         }
 
@@ -125,7 +137,7 @@ public class PlantCard : MonoBehaviour
         for (int i = 0; i < statCount; i++)
         {
             float y = 164f + i * 34f;
-            var row = NewRect(_root, "Стат " + (i + 1), Pad, y, Width - Pad * 2f, 30f);
+            var row = NewRect(panel, "Стат " + (i + 1), Pad, y, Width - Pad * 2f, 30f);
             MakeImage(row, Round(6), new Color(1f, 1f, 1f, 0.075f), true);
 
             var name = MakeText(NewRect(row, "Имя", 10f, 0f, 168f, 30f), "", 14, Color.white, TextAnchor.MiddleLeft);
@@ -144,11 +156,20 @@ public class PlantCard : MonoBehaviour
         }
 
         float statusY = 164f + statCount * 34f + 6f;
-        _status = MakeText(NewRect(_root, "Статус", Pad, statusY, Width - Pad * 2f, 22f), "", 15,
+        _status = MakeText(NewRect(panel, "Статус", Pad, statusY, Width - Pad * 2f, 22f), "", 15,
             Color.white, TextAnchor.MiddleLeft, FontStyle.Bold);
-        _hint = MakeText(NewRect(_root, "Подсказка", Pad, statusY + 20f, Width - Pad * 2f, 18f), "", 12,
+        _hint = MakeText(NewRect(panel, "Подсказка", Pad, statusY + 20f, Width - Pad * 2f, 18f), "", 12,
             new Color(1f, 1f, 1f, 0.62f), TextAnchor.MiddleLeft);
 
+        _badge = NewRect(_root, "Действие издалека", 0f, 0f, 64f, 64f);
+        _badge.anchorMin = _badge.anchorMax = new Vector2(.5f, 0f);
+        _badge.pivot = new Vector2(.5f, 0f);
+        _badge.anchoredPosition = Vector2.zero;
+        MakeImage(_badge, Round(16), new Color(.075f, .16f, .135f, .98f), true);
+        _marker = MakeImage(NewRect(_badge, "Действие", 4f, 4f, 56f, 56f), null, Color.white);
+        _details.SetActive(false);
+        _badge.gameObject.SetActive(false);
+        _shownHint = Hint.None;
         _canvas.enabled = false;
         Refresh();
     }
@@ -165,17 +186,37 @@ public class PlantCard : MonoBehaviour
         if (_canvas == null || _plant == null || _plant.Crop == null) return;
 
         var cam = Camera.main;
-        if (cam == null)
+        if (cam == null || _plant.HarvestFinished)
         {
-            SetVisible(false);
+            _canvas.enabled = false;
             return;
         }
 
-        bool visible = Vector3.Distance(cam.transform.position, _plant.transform.position) < NearDistance
-                       || _plant.PointedAt();
+        float distance = Vector3.Distance(cam.transform.position, _plant.transform.position);
+        bool detailed = distance < NearDistance || _plant.PointedAt();
+        Hint hint = detailed ? Hint.None : ActionFor(_plant);
+        bool showBadge = hint != Hint.None;
+        _canvas.enabled = detailed || showBadge;
+        if (!_canvas.enabled) return;
 
-        SetVisible(visible);
-        if (!visible) return;
+        if (_details.activeSelf != detailed)
+        {
+            _details.SetActive(detailed);
+            if (detailed) _nextRefresh = -1f;
+        }
+        if (_badge.gameObject.activeSelf != showBadge) _badge.gameObject.SetActive(showBadge);
+        if (showBadge)
+        {
+            if (hint != _shownHint)
+            {
+                _shownHint = hint;
+                _marker.sprite = HintSprite(hint);
+                _marker.color = HintColor(hint);
+            }
+            // Keep the symbol readable across the room while leaving space between adjacent plants.
+            float sizeMetres = Mathf.Clamp(distance * .038f, .095f, .20f);
+            _badge.localScale = Vector3.one * (sizeMetres / (64f * Scale));
+        }
 
         float lift = LiftFor(_plant);
         if (Mathf.Abs(_root.localPosition.y - lift) > 0.01f)
@@ -185,18 +226,113 @@ public class PlantCard : MonoBehaviour
 
         _root.rotation = Quaternion.LookRotation(_root.position - cam.transform.position);
 
-        if (Time.unscaledTime >= _nextRefresh)
+        if (detailed && Time.unscaledTime >= _nextRefresh)
         {
             _nextRefresh = Time.unscaledTime + RefreshInterval;
             Refresh();
         }
     }
 
-    void SetVisible(bool visible)
+    static Hint ActionFor(Plant plant)
     {
-        if (_visible == visible) return;
-        _visible = visible;
-        _canvas.enabled = visible;
+        if (plant.IsRipe) return Hint.Harvest;
+        if (plant.NeedsCare)
+        {
+            switch (plant.PendingCare[0])
+            {
+                case CareAction.Water: return Hint.Water;
+                case CareAction.Prune: return Hint.Prune;
+                case CareAction.Feed: return Hint.Feed;
+                case CareAction.Spray: return Hint.Spray;
+                case CareAction.Thin: return Hint.Thin;
+                case CareAction.Weed: return Hint.Weed;
+            }
+        }
+        return plant.Water <= 0f ? Hint.Water : Hint.None;
+    }
+
+    static Color HintColor(Hint hint)
+    {
+        switch (hint)
+        {
+            case Hint.Water: return new Color(.46f, .84f, 1f);
+            case Hint.Feed: return new Color(.94f, .80f, .49f);
+            case Hint.Prune: return new Color(1f, .70f, .49f);
+            case Hint.Thin: return new Color(.85f, .94f, .54f);
+            case Hint.Weed: return new Color(.43f, .86f, .67f);
+            case Hint.Spray: return new Color(.69f, .91f, .57f);
+            default: return new Color(1f, .55f, .45f);
+        }
+    }
+
+    static Sprite HintSprite(Hint hint)
+    {
+        int index = (int)hint;
+        if (hintSprites[index] != null) return hintSprites[index];
+        Sprite sprite;
+        switch (hint)
+        {
+            case Hint.Water:
+                sprite = Drop();
+                break;
+            case Hint.Prune:
+                // Two open handles, pivot and tapered blades.
+                var blades = InPolygon(new Vector2[] {
+                    new Vector2(26, 23), new Vector2(47, 57), new Vector2(45, 44),
+                    new Vector2(35, 29), new Vector2(38, 24), new Vector2(35, 20),
+                    new Vector2(30, 27), new Vector2(19, 43), new Vector2(16, 55),
+                    new Vector2(33, 33), new Vector2(30, 22) });
+                sprite = Icon("Секатор", (x,y) => blades(x,y) ||
+                    HandleRing(x-21f,y-18f) || HandleRing(x-41f,y-18f));
+                break;
+            case Hint.Feed:
+                var bag = InPolygon(new Vector2[] {
+                    new Vector2(13,9), new Vector2(51,9), new Vector2(50,24), new Vector2(40,42),
+                    new Vector2(24,42), new Vector2(14,24) });
+                sprite = Icon("Подкормка", (x,y) =>
+                    (bag(x,y) && (x-32)*(x-32)+(y-25)*(y-25)>22) ||
+                    (y>=46 && y<=54 && Mathf.Abs(x-32)<(y-42)*.65f+4));
+                break;
+            case Hint.Thin:
+            case Hint.Weed:
+                bool thin = hint == Hint.Thin;
+                var shoot = InPolygon(thin ? new Vector2[] {
+                    new Vector2(29,12), new Vector2(29,31), new Vector2(15,38), new Vector2(10,49),
+                    new Vector2(24,44), new Vector2(32,36), new Vector2(40,49), new Vector2(53,53),
+                    new Vector2(46,40), new Vector2(35,31), new Vector2(35,12) } : new Vector2[] {
+                    new Vector2(31,8), new Vector2(27,23), new Vector2(12,28), new Vector2(8,42),
+                    new Vector2(25,37), new Vector2(21,49), new Vector2(30,56), new Vector2(36,43),
+                    new Vector2(48,49), new Vector2(54,41), new Vector2(45,29), new Vector2(35,23) });
+                sprite = Icon(thin ? "Прореживание" : "Прополка", shoot);
+                break;
+            case Hint.Spray:
+                var bottle = InPolygon(new Vector2[] {
+                    new Vector2(19,8), new Vector2(44,8), new Vector2(43,26),
+                    new Vector2(36,36), new Vector2(36,42), new Vector2(29,42),
+                    new Vector2(29,36), new Vector2(21,29) });
+                var head = InPolygon(new Vector2[] {
+                    new Vector2(13,52), new Vector2(35,54), new Vector2(44,48),
+                    new Vector2(43,44), new Vector2(29,44), new Vector2(22,37),
+                    new Vector2(18,36), new Vector2(21,46), new Vector2(13,46) });
+                sprite = Icon("Опрыскиватель", (x,y) => bottle(x,y) || head(x,y));
+                break;
+            default:
+                var leaf = InPolygon(new Vector2[] {
+                    new Vector2(32,42), new Vector2(36,54), new Vector2(49,57),
+                    new Vector2(45,49), new Vector2(38,44) });
+                sprite = Icon("Спелый плод", (x,y) => leaf(x,y) ||
+                    ((x-30)*(x-30)/350f + (y-26)*(y-26)/290f < 1f) ||
+                    (y>=40 && y<=52 && Mathf.Abs(x-(33-(y-40)*.40f))<2.4f));
+                break;
+        }
+        hintSprites[index] = sprite;
+        return sprite;
+    }
+
+    static bool HandleRing(float x, float y)
+    {
+        float radius = x*x/65f + y*y/95f;
+        return radius <= 1f && radius >= .26f;
     }
 
     void Refresh()
@@ -268,7 +404,12 @@ public class PlantCard : MonoBehaviour
         {
             _status.text = "Нужно: " + CareList();
             _status.color = new Color(1f, 0.75f, 0.36f);
-            _hint.text = "рост стоит на рубеже " + _plant.Level;
+            if (_plant.NeedsAction(CareAction.Thin))
+                _hint.text = "Потяните вверх маленький всход с двумя листками";
+            else if (_plant.NeedsAction(CareAction.Weed))
+                _hint.text = "Потяните вверх широколистный сорняк";
+            else _hint.text = _plant.NeedsPruning
+                ? "Срежьте у светлого кольца" : "рост стоит на рубеже " + _plant.Level;
         }
         else if (_plant.Water <= 0f)
         {
@@ -288,7 +429,13 @@ public class PlantCard : MonoBehaviour
     string CareList()
     {
         var names = new List<string>();
-        foreach (var action in _plant.PendingCare) names.Add(CropCatalog.CareName(action));
+        foreach (var action in _plant.PendingCare)
+        {
+            var name = CropCatalog.CareName(action);
+            if (action == CareAction.Prune) name += " (" + _plant.CutsRemaining + ")";
+            if (action == CareAction.Thin || action == CareAction.Weed) name += " (" + _plant.PullsRemaining + ")";
+            names.Add(name);
+        }
         return string.Join(" + ", names);
     }
 

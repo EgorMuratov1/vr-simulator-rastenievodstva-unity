@@ -14,41 +14,42 @@ public class PlantBed : MonoBehaviour
     [Header("Точки посадки (заполняется автоматически при сборке сцены)")]
     public List<Transform> Slots = new List<Transform>();
 
-    [Header("Почва и полив")]
-    public Color DrySoil = new Color(0.33f, 0.22f, 0.12f);
-    public Color WetSoil = new Color(0.14f, 0.09f, 0.05f);
+    [SerializeField] Renderer _soilRenderer;
 
     readonly List<Plant> _plants = new List<Plant>();
     readonly HashSet<SeedPacket> _seedsInRange = new HashSet<SeedPacket>();
-    Renderer _soilRenderer;
-    Material _soilMaterial;
-    float _wetness;
+    SoilMoisture _moisture;
+    CarrotFurrow _carrots;
 
     public IReadOnlyList<Plant> Plants => _plants;
     public int PlantedCount => _plants.Count;
 
-    public void SetSoil(Renderer soilRenderer)
-    {
-        _soilRenderer = soilRenderer;
-        if (soilRenderer != null) _soilMaterial = soilRenderer.material;
-    }
+    public void SetSoil(Renderer soilRenderer) => _soilRenderer = soilRenderer;
 
     void Awake()
     {
-        var box = GetComponent<BoxCollider>();
-        box.isTrigger = true;
+        GetComponent<BoxCollider>().isTrigger = true;
     }
 
-    void Update()
+    void Start()
     {
-        _wetness = Mathf.MoveTowards(_wetness, 0f, Time.deltaTime * 0.04f);
-        UpdateSoilColor();
+        // Older scenes only named the soil object, without storing a renderer reference.
+        if (_soilRenderer == null) _soilRenderer = transform.Find("Почва")?.GetComponent<Renderer>();
+        if (_soilRenderer != null) _moisture = new SoilMoisture(_soilRenderer, Slots);
+        if (Bed == BedType.Open) _carrots = new CarrotFurrow(this);
+    }
 
+    void OnDestroy() => _moisture?.Dispose();
+
+    void LateUpdate()
+    {
         // убираем сорванные растения из списка
         for (int i = _plants.Count - 1; i >= 0; i--)
         {
             if (_plants[i] == null) _plants.RemoveAt(i);
         }
+        _carrots?.Update();
+        _moisture?.Refresh(_plants);
     }
 
     void OnTriggerEnter(Collider other)
@@ -83,11 +84,13 @@ public class PlantBed : MonoBehaviour
             return;
         }
 
+        if (crop.Name == "Морковь") return; // The held packet sows along the guided furrow.
         int index = GetFreeSlotIndex();
         if (index < 0) return;
 
         var plant = RestorePlant(crop, index);
         plant.Setup(crop);
+        GreenhouseAudio.Play("Paper", plant.transform.position, .40f);
         GameSaver.RequestSave();
 
         if (seed.Consumable) Destroy(seed.gameObject);
@@ -131,37 +134,53 @@ public class PlantBed : MonoBehaviour
     int GetFreeSlotIndex()
     {
         for (int i = 0; i < Slots.Count; i++)
-        {
-            if (Slots[i] == null) continue;
-
-            bool busy = false;
-            foreach (var p in _plants)
-            {
-                if (p != null && Vector3.Distance(p.transform.position, Slots[i].position) < 0.25f) { busy = true; break; }
-            }
-            if (!busy) return i;
-        }
+            if (IsSlotFree(i)) return i;
         return -1;
     }
 
-    /// <summary>Полив: вода попадает на все растения грядки и выполняет действие «полив».</summary>
-    public void AddWater(float amount)
+    internal bool IsSlotFree(int index)
     {
-        _wetness = Mathf.Clamp01(_wetness + amount);
+        if (Slots[index] == null) return false;
         foreach (var plant in _plants)
-        {
-            if (plant == null) continue;
-            plant.AddWater(amount);
-            plant.ApplyCare(CareAction.Water);
-        }
-        UpdateSoilColor();
+            if (plant != null && (plant.SlotIndex == index ||
+                Vector3.Distance(plant.transform.position, Slots[index].position) < .25f)) return false;
+        return true;
     }
 
-    void UpdateSoilColor()
+    // A droplet belongs to the plant it hits, or to the slot underneath its soil impact.
+    public void WaterAt(RaycastHit hit, float amount)
     {
-        if (_soilMaterial == null) return;
-        var c = Color.Lerp(DrySoil, WetSoil, _wetness);
-        if (_soilMaterial.HasProperty("_Color")) _soilMaterial.SetColor("_Color", c);
-        if (_soilMaterial.HasProperty("_BaseColor")) _soilMaterial.SetColor("_BaseColor", c);
+        if (amount <= 0f) return;
+        Plant target;
+        if (_soilRenderer != null && hit.collider.transform == _soilRenderer.transform)
+        {
+            if (Vector3.Dot(hit.normal, _soilRenderer.transform.up) < .5f) return;
+            int slot = ClosestSlot(hit.point);
+            target = null;
+            foreach (var plant in _plants)
+            {
+                if (plant != null && plant.SlotIndex == slot) { target = plant; break; }
+            }
+        }
+        else target = hit.collider.GetComponentInParent<Plant>();
+
+        if (target == null || target.HarvestFinished) return;
+        target.AddWater(amount);
+        target.ApplyCare(CareAction.Water);
+    }
+
+    int ClosestSlot(Vector3 point)
+    {
+        int slot = -1;
+        float best = float.PositiveInfinity;
+        for (int i = 0; i < Slots.Count; i++)
+        {
+            if (Slots[i] == null) continue;
+            float distance = (point - Slots[i].position).sqrMagnitude;
+            if (distance >= best) continue;
+            best = distance;
+            slot = i;
+        }
+        return slot;
     }
 }

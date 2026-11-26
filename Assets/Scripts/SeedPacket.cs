@@ -1,9 +1,12 @@
+using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.XR.Interaction.Toolkit.Interactables;
+using UnityEngine.XR.Interaction.Toolkit.Interactors;
 
 /// <summary>
 /// Пакетик с семенами: поднесите его к грядке, чтобы посадить растение.
 /// Название должно совпадать с CropCatalog. Купленные в магазине (Consumable) расходуются при посадке.
-/// Над пакетиком написано название культуры и тир; надпись всегда повёрнута к игроку.
+/// Название и тир видны у одного пакетика, на который навели руку или который держат.
 /// </summary>
 public class SeedPacket : MonoBehaviour
 {
@@ -14,8 +17,25 @@ public class SeedPacket : MonoBehaviour
     const float TitleCharSize = 0.0031f;
 
     static Font _font;
-    static Sprite _star;
+    static Sprite _star, _plate;
+    static readonly List<SeedPacket> ActivePackets = new List<SeedPacket>();
+    static SeedPacket _focused;
+    static int _focusFrame = -1;
+    XRGrabInteractable _grab;
     Transform _label;
+
+    internal static IReadOnlyList<SeedPacket> EnabledPackets => ActivePackets;
+    internal bool HeldForSowing
+    {
+        get
+        {
+            if (_grab == null || !_grab.isSelected) return false;
+            var holders = _grab.interactorsSelecting;
+            for (int i = 0; i < holders.Count; i++)
+                if (!(holders[i] is XRSocketInteractor)) return true;
+            return false;
+        }
+    }
 
     public static SeedPacket LoadPrefab(string cropName)
     {
@@ -51,14 +71,72 @@ public class SeedPacket : MonoBehaviour
         return asset != null ? asset.GetComponent<SeedPacket>() : null;
     }
 
-    void Start()
+    void OnEnable()
     {
-        BuildLabels();
+        _grab = GetComponent<XRGrabInteractable>();
+        ActivePackets.Add(this);
+        // Пакетики, сохранённые в старых сценах, могут уже содержать видимую подпись.
+        foreach (Transform child in transform)
+            if (child.name == "Подпись" || child.name == "Надпись")
+                child.gameObject.SetActive(false);
+    }
+
+    void OnDisable()
+    {
+        ActivePackets.Remove(this);
+        if (_focused == this) SetFocus(null);
+    }
+
+    static void SetFocus(SeedPacket next)
+    {
+        if (_focused == next) return;
+        if (_focused != null && _focused._label != null)
+            _focused._label.gameObject.SetActive(false);
+        _focused = next;
+        if (next == null) return;
+        if (next._label == null) next.BuildLabels();
+        next._label.gameObject.SetActive(true);
+    }
+
+    static void UpdateFocus()
+    {
+        SeedPacket held = null;
+        SeedPacket nearest = null;
+        float bestDistance = float.PositiveInfinity;
+        foreach (var packet in ActivePackets)
+        {
+            var grab = packet._grab;
+            if (grab == null || !grab.isActiveAndEnabled) continue;
+            foreach (var hand in grab.interactorsSelecting)
+            {
+                if (hand is XRSocketInteractor) continue;
+                // При захвате двумя руками разных пакетиков сохраняем текущую подпись.
+                if (held == null || packet == _focused) held = packet;
+                break;
+            }
+            if (held != null) continue;
+            foreach (var hand in grab.interactorsHovering)
+            {
+                if (hand is XRSocketInteractor) continue;
+                float distance = (hand.transform.position - packet.transform.position).sqrMagnitude;
+                if (distance < bestDistance || (distance == bestDistance && packet == _focused))
+                {
+                    bestDistance = distance;
+                    nearest = packet;
+                }
+            }
+        }
+        SetFocus(held != null ? held : nearest);
     }
 
     void LateUpdate()
     {
-        if (_label == null) return;
+        if (_focusFrame != Time.frameCount)
+        {
+            _focusFrame = Time.frameCount;
+            UpdateFocus();
+        }
+        if (_focused != this) return;
 
         // всегда над пакетиком по мировой вертикали, даже если его перевернули
         _label.position = transform.position + Vector3.up * LabelHeight;
@@ -77,7 +155,11 @@ public class SeedPacket : MonoBehaviour
             var child = transform.GetChild(i).gameObject;
             if (child.name != "Подпись" && child.name != "Надпись") continue;
 
-            if (Application.isPlaying) Destroy(child);
+            if (Application.isPlaying)
+            {
+                child.SetActive(false);
+                Destroy(child);
+            }
             else DestroyImmediate(child);
         }
 
@@ -91,8 +173,26 @@ public class SeedPacket : MonoBehaviour
         label.transform.localPosition = new Vector3(0f, LabelHeight / s, 0f);
         label.transform.localScale = Vector3.one / s;
         _label = label.transform;
+        label.SetActive(!Application.isPlaying || _focused == this);
 
-        AddText(_label, font, CropName, 64, TitleCharSize, 0f);
+        var title = AddText(_label, font, CropName, 64, TitleCharSize, 0f);
+        Bounds ink = title.localBounds;
+        float halfWidth = Mathf.Max(.040f, ink.extents.x + Mathf.Abs(ink.center.x),
+            crop != null ? .011f * crop.Tier : 0f);
+        float bottom = Mathf.Min(ink.min.y, crop != null ? -.035f : 0f) - .004f;
+        float top = Mathf.Max(.012f, ink.max.y) + .004f;
+        if (_plate == null)
+        {
+            var white = Texture2D.whiteTexture;
+            _plate = Sprite.Create(white, new Rect(0, 0, white.width, white.height),
+                Vector2.one * .5f, white.width);
+        }
+        var plate = new GameObject("Фон подписи").AddComponent<SpriteRenderer>();
+        plate.transform.SetParent(_label, false);
+        plate.transform.localPosition = new Vector3(0f, (bottom + top) * .5f, .002f);
+        plate.transform.localScale = new Vector3(2f * (halfWidth + .008f), top - bottom, 1f);
+        plate.sprite = _plate;
+        plate.color = new Color(.09f, .14f, .12f, 1f);
         if (crop != null) AddStars(_label, crop.Tier);
     }
 
@@ -109,6 +209,7 @@ public class SeedPacket : MonoBehaviour
             go.transform.localPosition = new Vector3(startX + i * spacing, y, 0f);
 
             var sprite = go.AddComponent<SpriteRenderer>();
+            sprite.sortingOrder = 2;
             sprite.sprite = StarSprite();
             sprite.color = new Color(0.96f, 0.76f, 0.29f);
         }
@@ -162,7 +263,7 @@ public class SeedPacket : MonoBehaviour
         return inside;
     }
 
-    static void AddText(Transform parent, Font font, string text, int fontSize, float charSize, float y)
+    static MeshRenderer AddText(Transform parent, Font font, string text, int fontSize, float charSize, float y)
     {
         var go = new GameObject("Текст");
         go.transform.SetParent(parent, false);
@@ -176,7 +277,10 @@ public class SeedPacket : MonoBehaviour
         mesh.anchor = TextAnchor.MiddleCenter;
         mesh.alignment = TextAlignment.Center;
         mesh.color = new Color(0.98f, 0.97f, 0.9f);
-        go.GetComponent<MeshRenderer>().sharedMaterial = font.material;
+        var renderer = go.GetComponent<MeshRenderer>();
+        renderer.sharedMaterial = font.material;
+        renderer.sortingOrder = 2;
+        return renderer;
     }
 
     static Font LabelFont()

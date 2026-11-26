@@ -84,6 +84,7 @@ public class ShopBoard : MonoBehaviour
     void Awake()
     {
         Instance = this;
+        HarvestInput.EnsureExists();
         BuildBoard();
         ApplyExtractor();
     }
@@ -165,10 +166,17 @@ public class ShopBoard : MonoBehaviour
 
         var extractor = FindExtractor();
         var scale = UnityEngine.Object.FindAnyObjectByType<SaleCrate>();
+        var carry = CarryBasket.Instance;
         FruitBasket.Find()?.SaveWaiting(save.fruits);
         foreach (var fruit in UnityEngine.Object.FindObjectsByType<Fruit>(FindObjectsSortMode.None))
         {
-            if (fruit.Used || (extractor != null && extractor.IsInHopper(fruit))) continue;
+            if (fruit.Used) continue;
+            if (carry != null && carry.Contains(fruit) && !fruit.GetComponent<XRGrabInteractable>().isSelected)
+            {
+                save.carryBasket.Add(carry.SaveFruit(fruit));
+                continue;
+            }
+            if (extractor != null && extractor.IsInHopper(fruit)) continue;
             if (scale != null && scale.IsOnPan(fruit)) save.scalePan.Add(scale.SaveFruit(fruit));
             else save.fruits.Add(new FruitSave { crop = fruit.CropName, price = fruit.Price });
         }
@@ -204,6 +212,17 @@ public class ShopBoard : MonoBehaviour
         // плоды, которые были в корзинке или в руке, возвращаются в корзинку
         var basket = FruitBasket.Find();
         var scale = UnityEngine.Object.FindAnyObjectByType<SaleCrate>();
+        if (save.carryBasket != null)
+        {
+            foreach (var item in save.carryBasket)
+            {
+                var crop = CropCatalog.Find(item.crop);
+                if (crop == null) continue;
+                if (CarryBasket.Instance != null) CarryBasket.Instance.RestoreFruit(crop, item);
+                else if (basket != null) basket.Store(crop, item.price);
+                else Fruit.Spawn(crop, item.price, SpawnPoint);
+            }
+        }
         if (save.scalePan != null)
         {
             foreach (var item in save.scalePan)
@@ -244,6 +263,7 @@ public class ShopBoard : MonoBehaviour
             return;
         }
 
+        GreenhouseAudio.Play("Coins", transform.Find("UpgradeStand").position, .48f);
         _extractorOwned = true;
         ApplyExtractor();
         GameSaver.RequestSave();
@@ -278,6 +298,7 @@ public class ShopBoard : MonoBehaviour
 
         _bought[crop.Name] = GetBought(crop.Name) + 1;
         SpawnPacket(crop.Name, true);
+        GreenhouseAudio.Play("Coins", transform.position, .48f);
         GameSaver.RequestSave();
     }
 
@@ -290,6 +311,7 @@ public class ShopBoard : MonoBehaviour
         }
 
         GardenManager.Instance.AddCoins(bag.Coins);
+        GreenhouseAudio.Play("Coins", transform.Find("UpgradeStand").position, .48f);
         GameSaver.RequestSave();
     }
 
@@ -316,7 +338,7 @@ public class ShopBoard : MonoBehaviour
 
     static int CurrentWeek()
     {
-        return (DateTime.UtcNow.Date - new DateTime(2000, 1, 3)).Days / 7;
+        return (GardenClock.Now.Date - new DateTime(2000, 1, 3)).Days / 7;
     }
 
     // ---------- доска ----------

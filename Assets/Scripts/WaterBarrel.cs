@@ -3,7 +3,7 @@ using UnityEngine.XR.Interaction.Toolkit;
 using UnityEngine.XR.Interaction.Toolkit.Interactables;
 
 [DefaultExecutionOrder(-20)]
-[RequireComponent(typeof(Collider))]
+[RequireComponent(typeof(BoxCollider))]
 public class WaterBarrel : MonoBehaviour
 {
     public float RefillPerSecond = 2f;
@@ -16,6 +16,7 @@ public class WaterBarrel : MonoBehaviour
     Transform handle, lid;
     bool lidOpen;
     WaterJet jet;
+    AudioSource tapSound;
     bool open;
 
     public Transform EnsureHandle()
@@ -44,7 +45,7 @@ public class WaterBarrel : MonoBehaviour
 
     void Awake()
     {
-        GetComponent<Collider>().isTrigger = true;
+        GetComponent<BoxCollider>().isTrigger = true;
         lid = EnsureLid();
         var lidBox = lid.gameObject.AddComponent<BoxCollider>();
         lidBox.center = new Vector3(-0.215f / 0.4f, 0.075f, 0f);
@@ -56,6 +57,7 @@ public class WaterBarrel : MonoBehaviour
         hitBox.size = new Vector3(0.23f, 0.18f, 0.26f);
         var valve = handle.gameObject.AddComponent<XRSimpleInteractable>();
         valve.selectEntered.AddListener(Toggle);
+        tapSound = GreenhouseAudio.Loop(transform, "Tap", Outlet);
         jet = new WaterJet(transform, 0.013f);
     }
 
@@ -65,6 +67,7 @@ public class WaterBarrel : MonoBehaviour
 
     void OnDisable()
     {
+        GreenhouseAudio.Silence(tapSound);
         open = false;
         jet?.Hide();
     }
@@ -75,6 +78,7 @@ public class WaterBarrel : MonoBehaviour
             Quaternion.Euler(0f, 0f, lidOpen ? -103f : 0f), 180f * Time.deltaTime);
         handle.localRotation = Quaternion.RotateTowards(handle.localRotation,
             Quaternion.Euler(0f, open ? 90f : 0f, 0f), 360f * Time.deltaTime);
+        GreenhouseAudio.SetLevel(tapSound, open ? .48f : 0f);
         if (!open) { jet.Hide(); return; }
 
         Vector3 origin = transform.TransformPoint(Outlet);
