@@ -21,12 +21,23 @@ public sealed class MoscowWeather : IDisposable
         public float Temperature;
         public int Code;
 
+        public GardenWeather Weather
+        {
+            get
+            {
+                if (Code == 71 || Code == 73 || Code == 75 || Code == 77 || Code == 85 || Code == 86)
+                    return GardenWeather.Snow;
+                if ((Code >= 51 && Code <= 67) || (Code >= 80 && Code <= 82) || Code >= 95)
+                    return GardenWeather.Rain;
+                return GardenWeather.Clear;
+            }
+        }
+
         public GardenSeasons.Season Season
         {
             get
             {
-                bool snowy = Code == 71 || Code == 73 || Code == 75 || Code == 77 || Code == 85 || Code == 86;
-                if (snowy || Temperature <= 0f) return GardenSeasons.Season.Winter;
+                if (Weather == GardenWeather.Snow || Temperature <= 0f) return GardenSeasons.Season.Winter;
                 if (Temperature >= 18f) return GardenSeasons.Season.Summer;
                 return Time.Month <= 6 ? GardenSeasons.Season.Spring : GardenSeasons.Season.Autumn;
             }
@@ -53,6 +64,8 @@ public sealed class MoscowWeather : IDisposable
 
     public GardenSeasons.Season SeasonAt(DateTimeOffset now)
         => HasReading(now) ? latest.Season : GardenSeasons.ForDate(now);
+
+    public GardenWeather WeatherAt(DateTimeOffset now) => HasReading(now) ? latest.Weather : GardenWeather.Clear;
 
     public string CaptionAt(DateTimeOffset now)
         => HasReading(now) ? latest.Caption : "Погода Москвы · по календарю";

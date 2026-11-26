@@ -33,7 +33,7 @@ public class HarvestInput : MonoBehaviour
         bool pressed = device.isValid && device.TryGetFeatureValue(CommonUsages.primaryButton, out bool down) && down;
         bool justPressed = pressed && !wasPressed;
         wasPressed = pressed;
-        if (!justPressed) return;
+        if (!justPressed || EnvironmentDebugMenu.BlocksWorldInput) return;
 
         var origin = AimOrigin(pointer);
         if (origin == null)
@@ -49,7 +49,7 @@ public class HarvestInput : MonoBehaviour
         else hit.collider.GetComponentInParent<Plant>()?.Harvest();
     }
 
-    static XRBaseInputInteractor FindPointer(InteractorHandedness hand)
+    internal static XRBaseInputInteractor FindPointer(InteractorHandedness hand)
     {
         XRRayInteractor fallback = null;
         foreach (var pointer in FindObjectsByType<XRBaseInputInteractor>(FindObjectsInactive.Exclude))
@@ -61,7 +61,7 @@ public class HarvestInput : MonoBehaviour
         return fallback;
     }
 
-    static Transform AimOrigin(XRBaseInputInteractor pointer)
+    internal static Transform AimOrigin(XRBaseInputInteractor pointer)
     {
         if (pointer == null || !pointer.isActiveAndEnabled) return null;
         if (pointer is NearFarInteractor nearFar && nearFar.enableFarCasting)

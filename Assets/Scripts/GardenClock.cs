@@ -17,6 +17,50 @@ public sealed class GardenClock : MonoBehaviour
     Material originalSky, sky;
     float nextCheck;
     long displayedMinute = -1;
+    int? selectedHour;
+    GardenSeasons.Season? selectedSeason;
+    GardenWeather? selectedWeather;
+    GardenPrecipitation precipitation;
+
+    internal bool FollowRealTime => !selectedHour.HasValue;
+    internal int Hour => selectedHour ?? Now.Hour;
+    internal GardenSeasons.Season Season { get; private set; }
+    internal GardenWeather Weather { get; private set; }
+
+    internal void SetHour(int hour)
+    {
+        hour = Mathf.Clamp(hour, 0, 23);
+        if (selectedHour == hour) return;
+        selectedHour = hour;
+        Refresh(true);
+    }
+
+    internal void SetFollowRealTime(bool follow)
+    {
+        if (follow == FollowRealTime) return;
+        selectedHour = follow ? (int?)null : Now.Hour;
+        Refresh(true);
+    }
+
+    internal void NextSeason()
+    {
+        selectedSeason = (GardenSeasons.Season)(((int)Season + 1) % 4);
+        Refresh(true);
+    }
+
+    internal void NextWeather()
+    {
+        selectedWeather = (GardenWeather)(((int)Weather + 1) % 3);
+        Refresh(true);
+    }
+
+    internal void RestoreMoscow()
+    {
+        selectedHour = null;
+        selectedSeason = null;
+        selectedWeather = null;
+        Refresh(true);
+    }
 
     public static string Phase(int hour)
     {
@@ -38,7 +82,10 @@ public sealed class GardenClock : MonoBehaviour
         }
         RenderSettings.sun = sun;
         RenderSettings.ambientMode = AmbientMode.Trilight;
-        Refresh();
+        precipitation = gameObject.AddComponent<GardenPrecipitation>();
+        precipitation.SetCenter(greenhouseLamp.transform.parent.position);
+        Refresh(true);
+        gameObject.AddComponent<EnvironmentDebugMenu>();
     }
 
     void Update()
@@ -51,20 +98,25 @@ public sealed class GardenClock : MonoBehaviour
         if (!paused && manager != null) Refresh();
     }
 
-    void Refresh()
+    void Refresh(bool force = false)
     {
         nextCheck = Time.unscaledTime + 1f;
         DateTimeOffset now = Now;
         long minute = now.Ticks / TimeSpan.TicksPerMinute;
         bool weatherChanged = weather.Tick(now);
-        if (minute != displayedMinute || weatherChanged)
+        DateTimeOffset shown = selectedHour.HasValue
+            ? new DateTimeOffset(now.Year, now.Month, now.Day, selectedHour.Value, 0, 0, now.Offset) : now;
+        if (force || minute != displayedMinute || weatherChanged)
         {
             displayedMinute = minute;
-            var season = weather.SeasonAt(now);
-            seasons.Apply(season);
-            manager.SetClock(now, season, weather.CaptionAt(now));
+            Season = selectedSeason ?? weather.SeasonAt(now);
+            Weather = selectedWeather ?? weather.WeatherAt(now);
+            seasons.Apply(Season);
+            precipitation.Apply(Weather);
+            manager.SetClock(shown, Season, selectedWeather.HasValue
+                ? GardenPrecipitation.Label(Weather) + " · вручную" : weather.CaptionAt(now));
         }
-        ApplyLighting((float)now.TimeOfDay.TotalHours);
+        ApplyLighting((float)shown.TimeOfDay.TotalHours);
     }
 
     void ApplyLighting(float hour)
