@@ -17,6 +17,7 @@ MonoBehaviour:
   - {fileID: 1118786109282735697}
   - {fileID: 1955935731424240704}
   - {fileID: -6813419808622538550}
+  - {fileID: 529691765630281558}
   - {fileID: -7133562166197685527}
   - {fileID: -5093974889826736425}
   - {fileID: -2900863657806639627}
@@ -57,6 +58,28 @@ MonoBehaviour:
   m_hasMigratedMultiviewRenderRegionSetting: 1
   m_foveatedRenderingApi: 1
   m_useOpenXRPredictedTime: 1
+--- !u!114 &529691765630281558
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8cea23c54e8143fc92fd451782b3244e, type: 3}
+  m_Name: PicoControllerProfile Standalone
+  m_EditorClassIdentifier: Assembly-CSharp::PicoControllerProfile
+  m_enabled: 1
+  nameUi: PICO Controllers
+  version: 1.0.0
+  featureIdInternal: greenhouse.openxr.input.pico
+  openxrExtensionStrings: XR_BD_controller_interaction XR_BD_ultra_controller_interaction
+  company: Greenhouse
+  priority: 0
+  targetOpenXRApiVersion:
+  required: 0
+  customRuntimeLoaderName:
 --- !u!114 &-7868510024167219897
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -136,7 +159,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: feeef8d85de8db242bdda70cc7ff5acd, type: 3}
   m_Name: OculusTouchControllerProfile Standalone
   m_EditorClassIdentifier: Unity.XR.OpenXR::UnityEngine.XR.OpenXR.Features.Interactions.OculusTouchControllerProfile
-  m_enabled: 0
+  m_enabled: 1
   nameUi: Oculus Touch Controller Profile
   version: 0.0.1
   featureIdInternal: com.unity.openxr.feature.input.oculustouch
@@ -674,7 +697,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 0d6ccd3d0ef0f1d458e69421dccbdae1, type: 3}
   m_Name: ValveIndexControllerProfile Standalone
   m_EditorClassIdentifier: Unity.XR.OpenXR::UnityEngine.XR.OpenXR.Features.Interactions.ValveIndexControllerProfile
-  m_enabled: 0
+  m_enabled: 1
   nameUi: Valve Index Controller Profile
   version: 0.0.1
   featureIdInternal: com.unity.openxr.feature.input.valveindex

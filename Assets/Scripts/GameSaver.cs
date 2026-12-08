@@ -135,8 +135,10 @@ public class GameSaver : MonoBehaviour
     void Update()
     {
         if (!playing || switching) return;
-        bool menuDown = UnityEngine.XR.InputDevices.GetDeviceAtXRNode(XRNode.LeftHand)
-            .TryGetFeatureValue(UnityEngine.XR.CommonUsages.menuButton, out bool down) && down;
+        var leftHand = UnityEngine.XR.InputDevices.GetDeviceAtXRNode(XRNode.LeftHand);
+        bool menuDown = leftHand.TryGetFeatureValue(UnityEngine.XR.CommonUsages.menuButton, out bool menu) && menu;
+        // Some PC runtimes reserve Menu for their overlay. Holding the left stick also returns to slots.
+        menuDown |= leftHand.TryGetFeatureValue(UnityEngine.XR.CommonUsages.primary2DAxisClick, out bool stick) && stick;
         menuHeld = menuDown ? menuHeld + Time.unscaledDeltaTime : 0f;
         if ((Keyboard.current != null && Keyboard.current.f2Key.wasPressedThisFrame) || menuHeld >= 1.25f)
         {

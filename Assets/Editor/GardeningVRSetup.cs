@@ -89,7 +89,6 @@ public static class GardeningVRSetup
     {
         PlayerSettings.productName = ProductName;
         PlayerSettings.companyName = "Учебный VR-проект";
-        PlayerSettings.bundleVersion = "0.1.0";
         PlayerSettings.colorSpace = ColorSpace.Linear;
 
         // Active Input Handling = Input System Package (new)
@@ -161,27 +160,41 @@ public static class GardeningVRSetup
             manager.automaticRunning = true;
 
             bool openxr = XRPackageMetadataStore.AssignLoader(manager, "UnityEngine.XR.OpenXR.OpenXRLoader", group);
-            bool oculus = XRPackageMetadataStore.AssignLoader(manager, "Unity.XR.Oculus.OculusLoader", group);
-            Debug.Log($"[VR Simulator] {group}: OpenXR={openxr}, Oculus={oculus}, загрузчиков={manager.activeLoaders.Count}");
+            if (group == BuildTargetGroup.Standalone)
+                XRPackageMetadataStore.RemoveLoader(manager, "Unity.XR.Oculus.OculusLoader", group);
+            else
+                XRPackageMetadataStore.AssignLoader(manager, "Unity.XR.Oculus.OculusLoader", group);
+            EditorUtility.SetDirty(manager);
+            Debug.Log($"[VR Simulator] {group}: OpenXR={openxr}, загрузчиков={manager.activeLoaders.Count}");
         }
 
         EditorUtility.SetDirty(perTarget);
         AssetDatabase.SaveAssets();
 
-        // OpenXR: включаем профиль контроллеров Oculus Touch (VR-контроллеры)
         foreach (var group in new[] { BuildTargetGroup.Standalone, BuildTargetGroup.Android })
         {
             var openXr = OpenXRSettings.GetSettingsForBuildTargetGroup(group);
             if (openXr == null) continue;
 
-            var touch = openXr.GetFeature<OculusTouchControllerProfile>();
-            if (touch != null) touch.enabled = true;
+            UnityEditor.XR.OpenXR.Features.FeatureHelpers.RefreshFeatures(group);
+            EnableProfile(openXr.GetFeature<OculusTouchControllerProfile>());
+            if (group == BuildTargetGroup.Standalone)
+            {
+                EnableProfile(openXr.GetFeature<PicoControllerProfile>());
+                EnableProfile(openXr.GetFeature<ValveIndexControllerProfile>());
+            }
 
             EditorUtility.SetDirty(openXr);
-            Debug.Log($"[VR Simulator] OpenXR {group}: профиль Oculus Touch включён");
         }
 
         AssetDatabase.SaveAssets();
+    }
+
+    static void EnableProfile(UnityEngine.XR.OpenXR.Features.OpenXRFeature profile)
+    {
+        if (profile == null) throw new InvalidOperationException("Не найден профиль контроллеров OpenXR.");
+        profile.enabled = true;
+        EditorUtility.SetDirty(profile);
     }
 
     // -------------------------------------------------------------- samples
