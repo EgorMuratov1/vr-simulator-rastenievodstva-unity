@@ -40,7 +40,6 @@ public static class GreenhouseSetup
     // ---- прочее ----
     static readonly Vector3 BarrelPosition = new Vector3(1.05f, 0f, 0.30f);
     static readonly Vector3 ShopPosition = new Vector3(0f, 1.73f, -2.08f);
-    static readonly Vector3 BoardPosition = new Vector3(0.42f, 1.88f, 2.10f);
 
     public static void Apply()
     {
@@ -56,7 +55,6 @@ public static class GreenhouseSetup
         PlaceTools();
         PlaceBarrel();
         PlaceShop();
-        PlaceInfoBoard();
 
         EditorSceneManager.MarkSceneDirty(EditorSceneManager.GetActiveScene());
         Undo.CollapseUndoOperations(group);
@@ -469,16 +467,6 @@ public static class GreenhouseSetup
         ShopSetup.EnsureModel(shop);
         shop.transform.position = ShopPosition;
         shop.transform.rotation = Quaternion.Euler(0f, 180f, 0f);
-    }
-
-    static void PlaceInfoBoard()
-    {
-        var board = GameObject.Find("Информационный щит");
-        if (board == null) return;
-
-        Undo.RecordObject(board.transform, "Щит");
-        board.transform.position = BoardPosition;
-        board.transform.rotation = Quaternion.Euler(0f, 180f, 0f);
     }
 
     // ------------------------------------------------------------ утилиты

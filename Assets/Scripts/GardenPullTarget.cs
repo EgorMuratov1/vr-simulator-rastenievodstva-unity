@@ -3,7 +3,7 @@ using UnityEngine.XR.Interaction.Toolkit;
 using UnityEngine.XR.Interaction.Toolkit.Interactables;
 using UnityEngine.XR.Interaction.Toolkit.Interactors;
 
-/// <summary>Small carrot seedling or broadleaf weed that comes free after an upward pull.</summary>
+/// <summary>Surplus seedling or broadleaf weed that comes free after an upward pull.</summary>
 public sealed class GardenPullTarget : XRSimpleInteractable
 {
     public const int Count = 2;
@@ -24,13 +24,14 @@ public sealed class GardenPullTarget : XRSimpleInteractable
     public static void Create(Plant plant, CareAction action, int index, Vector3 position)
     {
         bool weed = action == CareAction.Weed;
-        var go = new GameObject(weed ? "Сорняк" : "Лишний всход моркови");
+        bool radish = plant.Crop.Name == "Редис";
+        var go = new GameObject(weed ? "Сорняк" : "Лишний всход (" + plant.Crop.Name + ")");
         go.SetActive(false);
         go.transform.SetParent(plant.transform, false);
         go.transform.position = position;
         go.transform.localRotation = Quaternion.Euler(0f, 42f + 132f * index, 0f);
-        var seedling = Instantiate(Resources.Load<GameObject>("CarrotStages/Sprout"), go.transform, false);
-        seedling.transform.localScale = Vector3.one * .48f;
+        var seedling = Instantiate(Resources.Load<GameObject>(radish ? "RadishStages/Sprout" : "CarrotStages/Sprout"), go.transform, false);
+        seedling.transform.localScale = Vector3.one * (radish ? 1f : .48f);
         if (weed)
         {
             // Reuse the seedling's pale taproot, with a distinct low, broad-leaved rosette.

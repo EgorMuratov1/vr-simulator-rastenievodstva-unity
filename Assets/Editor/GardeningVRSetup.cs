@@ -290,13 +290,9 @@ public static class GardeningVRSetup
         // стол с инвентарём
         CreateToolTable();
 
-        // информационный щит
-        var display = CreateInfoBoard();
-
         // менеджер
         var managerGo = new GameObject("Garden Manager");
-        var gardenManager = managerGo.AddComponent<GardenManager>();
-        gardenManager.Display = display;
+        managerGo.AddComponent<GardenManager>();
 
         // сохранить
         Directory.CreateDirectory("Assets/Scenes");
@@ -499,50 +495,6 @@ public static class GardeningVRSetup
         stream.isTrigger = true;
         stream.radius = 0.16f;
         water.AddComponent<WaterStream>();
-    }
-
-    static TextMesh CreateInfoBoard()
-    {
-        var board = new GameObject("Информационный щит");
-        board.transform.position = new Vector3(0f, 1.55f, 0.2f);
-        board.transform.rotation = Quaternion.Euler(0f, 180f, 0f);
-
-        var counter = new GameObject("Счётчик урожая");
-        counter.transform.SetParent(board.transform, false);
-        counter.transform.localPosition = new Vector3(0f, 0.18f, 0f);
-        var counterText = counter.AddComponent<TextMesh>();
-        counterText.fontSize = 90;
-        counterText.characterSize = 0.06f;
-        counterText.anchor = TextAnchor.MiddleCenter;
-        counterText.alignment = TextAlignment.Center;
-        counterText.color = new Color(0.1f, 0.35f, 0.1f);
-        counterText.text = "Монеты: 30\nКристаллы: 0\nСобрано: 0 · Продано: 0";
-        SetupTextFont(counterText);
-
-        var hint = new GameObject("Подсказка");
-        hint.transform.SetParent(board.transform, false);
-        hint.transform.localPosition = new Vector3(0f, -0.14f, 0f);
-        var hintText = hint.AddComponent<TextMesh>();
-        hintText.fontSize = 60;
-        hintText.characterSize = 0.03f;
-        hintText.anchor = TextAnchor.MiddleCenter;
-        hintText.alignment = TextAlignment.Center;
-        hintText.color = new Color(0.15f, 0.2f, 0.25f);
-        hintText.text = "Возьмите семена -> поднесите к грядке -> полейте лейкой -> сорвите урожай";
-        SetupTextFont(hintText);
-
-        return counterText;
-    }
-
-    static void SetupTextFont(TextMesh mesh)
-    {
-        var font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-        if (font == null) font = Resources.GetBuiltinResource<Font>("Arial.ttf");
-        if (font == null) return;
-
-        mesh.font = font;
-        var renderer = mesh.GetComponent<MeshRenderer>();
-        if (renderer != null) renderer.sharedMaterial = font.material;
     }
 
     // -------------------------------------------------------------- helpers

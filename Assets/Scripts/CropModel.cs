@@ -89,8 +89,11 @@ public class CropModel : MonoBehaviour
     MaterialPropertyBlock _block;
 
     Material _leafDark, _leafLight, _stem, _wood, _fruitRipe, _unripe, _gold;
+    bool _raspberry;
+    RaspberryCaneTie _caneTie;
     bool _tomato;
     bool _carrot;
+    bool _radish;
     Transform _pruningBase;
     static Mesh _pruningLeaf;
     GameObject _stageObject;
@@ -129,8 +132,8 @@ public class CropModel : MonoBehaviour
         switch (crop.Name)
         {
             case "Редис":
-                Height = 0.40f;
-                BuildRadish();
+                _radish = true;
+                Height = .24f;
                 break;
             case "Морковь":
                 _carrot = true;
@@ -140,6 +143,10 @@ public class CropModel : MonoBehaviour
                 Height = 1.02f;
                 _tomato = true;
                 ApplyTomatoStage(Plant.Stage.Seed, crop.FruitBase);
+                break;
+            case "Малина":
+                _raspberry = true;
+                Height = .96f;
                 break;
             case "Баклажан":
                 Height = 1.00f;
@@ -157,14 +164,19 @@ public class CropModel : MonoBehaviour
     /// <summary>Показать стадию роста и здоровье (0 — сухое, 1 — зелёное).</summary>
     public void Apply(Plant.Stage stage, float health, int fruitCount = int.MaxValue)
     {
+        if (_raspberry)
+        {
+            ApplyRaspberryStage(stage, fruitCount == int.MaxValue ? 4 : fruitCount, health);
+            return;
+        }
         if (_tomato)
         {
             ApplyTomatoStage(stage, fruitCount == int.MaxValue ? 4 : fruitCount);
             return;
         }
-        if (_carrot)
+        if (_carrot || _radish)
         {
-            ApplyCarrotStage(stage, fruitCount == int.MaxValue ? 1 : fruitCount, health);
+            ApplyRootStage(stage, fruitCount == int.MaxValue ? 1 : fruitCount, health);
             return;
         }
         int leaves = LeafCount(stage);
@@ -230,26 +242,7 @@ public class CropModel : MonoBehaviour
 
     // ------------------------------------------------------------- культуры
 
-    /// <summary>Редис: розовый шарик у земли и розетка округлых листьев.</summary>
-    void BuildRadish()
-    {
-        FruitSphere(new Vector3(0f, 0.08f, 0f), new Vector3(0.22f, 0.17f, 0.22f), Quaternion.identity, false);
-        RegisterFruit(AddCone("Хвостик", new Vector3(0f, 0.01f, 0f), new Vector3(0.06f, 0.06f, 0.06f),
-            Quaternion.Euler(180f, 0f, 0f), _fruitRipe), new Vector3(0.06f, 0.06f, 0.06f));
-
-        for (int i = 0; i < 7; i++)
-        {
-            float angle = i * 360f / 7f;
-            float radius = 0.05f;
-            float length = 0.27f - (i % 2) * 0.04f;
-            Vector3 pos = new Vector3(Mathf.Cos(angle * Mathf.Deg2Rad) * radius,
-                                      0.19f + (i % 3) * 0.012f,
-                                      Mathf.Sin(angle * Mathf.Deg2Rad) * radius);
-            Leaf(pos, angle, 32f + (i % 3) * 7f, length, 0.12f, i % 2 == 0);
-        }
-    }
-
-    void ApplyCarrotStage(Plant.Stage stage, int count, float health)
+    void ApplyRootStage(Plant.Stage stage, int count, float health)
     {
         if (stage == Plant.Stage.Seed) count = 1;
         if (_stageObject == null || _stage != stage || _lastFruitCount != count)
@@ -264,22 +257,31 @@ public class CropModel : MonoBehaviour
             _lastHealth = -1f;
             _fruits.Clear();
             _leaves.Clear();
-            _stageObject = new GameObject("Морковь в лунке");
+            _stageObject = new GameObject(_radish ? "Редис в лунке" : "Морковь в лунке");
             _stageObject.transform.SetParent(transform, false);
-            var prefab = Resources.Load<GameObject>("CarrotStages/" + stage);
+            var prefab = Resources.Load<GameObject>((_radish ? "RadishStages/" : "CarrotStages/") + stage);
             var bed = GetComponentInParent<PlantBed>();
             float centreX = bed != null ? transform.InverseTransformPoint(bed.transform.position).x : 0f;
+            if (_radish)
+            {
+                var highest = stage == Plant.Stage.Seed ? prefab.transform : prefab.transform.GetChild(0);
+                Height = highest.GetComponent<MeshFilter>().sharedMesh.bounds.max.y;
+            }
             int columns = Mathf.Min(3, Mathf.CeilToInt(count / 3f));
             int rows = Mathf.CeilToInt((float)count / columns);
+            float spacing = _radish ? .119f : .205f;
             for (int i = 0; i < count; i++)
             {
                 var plant = Instantiate(prefab, _stageObject.transform, false).transform;
                 float column = i % columns - (columns - 1) * .5f;
                 // At the two ends of the bed, extend the nursery group towards the soil centre.
                 if (Mathf.Abs(centreX) > .2f) column += Mathf.Sign(centreX) * (columns - 1) * .5f;
-                plant.localPosition = new Vector3(column * .205f, 0f, (i / columns - (rows - 1) * .5f) * .205f);
+                plant.localPosition = new Vector3(column * spacing, 0f, (i / columns - (rows - 1) * .5f) * spacing);
                 plant.localRotation = Quaternion.Euler(0f, i * 137.5f, 0f);
-                if (stage == Plant.Stage.Seed) plant.localScale = Vector3.one / .6f;
+                if (stage == Plant.Stage.Seed)
+                {
+                    if (_carrot) plant.localScale = Vector3.one / .6f;
+                }
                 else
                 {
                     var tops = plant.GetChild(0).GetComponent<Renderer>();
@@ -296,11 +298,11 @@ public class CropModel : MonoBehaviour
         }
     }
 
-    internal Vector3 CarrotCarePosition(CareAction action, int index)
+    internal Vector3 RootCarePosition(CareAction action, int index)
     {
         var row = _stageObject.transform;
         var neighbour = row.GetChild(index == 0 ? 0 : row.childCount - 1);
-        float gap = action == CareAction.Thin ? .034f : .080f;
+        float gap = _radish ? .052f : action == CareAction.Thin ? .034f : .080f;
         return neighbour.position + transform.forward * (index == 0 ? -gap : gap);
     }
 
@@ -394,6 +396,59 @@ public class CropModel : MonoBehaviour
         leaf.GetComponent<MeshRenderer>().sharedMaterial = material;
     }
 
+    void ApplyRaspberryStage(Plant.Stage stage, int count, float health)
+    {
+        if (_stageObject == null || _stage != stage)
+        {
+            if (_stageObject != null)
+            {
+                _stageObject.SetActive(false);
+                Remove(_stageObject);
+            }
+            _stage = stage;
+            _caneTie = null;
+            _lastHealth = -1f;
+            _lastFruitCount = -1;
+            _leaves.Clear();
+            _fruits.Clear();
+            _stageObject = Instantiate(Resources.Load<GameObject>("RaspberryStages/" + stage), transform, false);
+            var fixedCanes = _stageObject.transform;
+            var cane = fixedCanes.Find("Cane");
+            var canopy = cane != null ? cane : fixedCanes;
+            Height = canopy.GetComponent<MeshFilter>().sharedMesh.bounds.max.y;
+            _leaves.Add(new LeafRef { Renderer = fixedCanes.GetComponent<Renderer>(), Base = Color.white });
+            if (cane != null) _leaves.Add(new LeafRef { Renderer = cane.GetComponent<Renderer>(), Base = Color.white });
+            if (stage == Plant.Stage.Unripe || stage == Plant.Stage.Ripe)
+            {
+                for (int i = 1; ; i++)
+                {
+                    string name = "Spur" + i;
+                    var spur = fixedCanes.Find(name) ?? cane.Find(name);
+                    if (spur == null) break;
+                    var fruit = spur.Find("Berry");
+                    RegisterFruit(fruit, fruit.localScale);
+                }
+            }
+        }
+        if (_lastFruitCount != count)
+        {
+            for (int i = 0; i < _fruits.Count; i++)
+                _fruits[i].Root.parent.gameObject.SetActive(i < count);
+            _lastFruitCount = count;
+        }
+        if (Mathf.Abs(health - _lastHealth) > .025f)
+        {
+            _lastHealth = health;
+            Tint(.74f + .26f * health);
+        }
+    }
+
+    public void PrepareCaneTie(Plant plant)
+    {
+        if (_raspberry && _stage == Plant.Stage.Unripe && _caneTie == null)
+            _caneTie = RaspberryCaneTie.Attach(plant, _stageObject.transform);
+    }
+
     void ApplyTomatoStage(Plant.Stage stage, int count)
     {
         if (_stageObject == null || stage != _stage)
@@ -427,10 +482,7 @@ public class CropModel : MonoBehaviour
     {
         if (HandHarvestReady || _fruits.Count == 0) return;
         HandHarvestReady = true;
-        bool rootCrop = plant.Crop.Name == "Редис";
-        int sockets = rootCrop ? 1 : _fruits.Count;
-        if (rootCrop)
-            _fruits[1].Root.SetParent(_fruits[0].Root, true);
+        int sockets = _fruits.Count;
 
         for (int slot = 0; slot < count; slot++)
         {
@@ -445,7 +497,8 @@ public class CropModel : MonoBehaviour
                 position = transform.TransformPoint(new Vector3(Mathf.Cos(angle) * radius,
                     source.localPosition.y, Mathf.Sin(angle) * radius));
             }
-            PickableFruit.Attach(plant, slot, source, position);
+            var pedicel = _tomato ? _stageObject.transform.Find("Pedicel" + (slot + 1)) : null;
+            PickableFruit.Attach(plant, slot, source, position, pedicel);
         }
         foreach (var fruit in _fruits) fruit.Root.gameObject.SetActive(false);
     }
@@ -587,20 +640,6 @@ public class CropModel : MonoBehaviour
         t.localScale = scale;
 
         go.GetComponent<Renderer>().sharedMaterial = material;
-        return t;
-    }
-
-    Transform AddCone(string name, Vector3 position, Vector3 scale, Quaternion rotation, Material material)
-    {
-        var go = new GameObject(name);
-        var t = go.transform;
-        t.SetParent(transform, false);
-        t.localPosition = position;
-        t.localRotation = rotation;
-        t.localScale = scale;
-
-        go.AddComponent<MeshFilter>().sharedMesh = ConeMesh();
-        go.AddComponent<MeshRenderer>().sharedMaterial = material;
         return t;
     }
 

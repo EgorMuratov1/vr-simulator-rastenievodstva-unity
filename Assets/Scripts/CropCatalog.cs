@@ -1,7 +1,7 @@
 using UnityEngine;
 
 /// <summary>Действие ухода: полив, подкормка, обрезка, опрыскивание.</summary>
-public enum CareAction { Water, Feed, Prune, Spray, Thin, Weed }
+public enum CareAction { Water, Feed, Prune, Spray, Thin, Weed, Tie }
 
 /// <summary>Тип грядки. Культура растёт только на подходящем типе.</summary>
 public enum BedType { Open, Greenhouse, Bush, Tropical }
@@ -23,6 +23,7 @@ public sealed class CropInfo
         FruitBase = fruitBase;
     }
 
+    public bool PulledByTops => Name == "Морковь" || Name == "Редис";
     public float SecondsPerLevel => CropCatalog.SecondsPerLevel(Tier);
 }
 
@@ -71,6 +72,24 @@ public static class CropCatalog
         new[] { CareAction.Water, CareAction.Feed },
     };
 
+    static readonly CareAction[][] RaspberryCycle =
+    {
+        Cycle[0],
+        new[] { CareAction.Water, CareAction.Spray },
+        Cycle[2],
+        new[] { CareAction.Tie, CareAction.Spray },
+        Cycle[4],
+    };
+
+    static readonly CareAction[][] RadishCycle =
+    {
+        Cycle[0],
+        new[] { CareAction.Thin, CareAction.Water },
+        Cycle[2],
+        new[] { CareAction.Water, CareAction.Spray },
+        Cycle[4],
+    };
+
     static readonly CareAction[][] CarrotCycle =
     {
         new[] { CareAction.Water, CareAction.Feed },
@@ -101,6 +120,7 @@ public static class CropCatalog
             case CareAction.Water: return "полив";
             case CareAction.Feed: return "подкормка";
             case CareAction.Prune: return "обрезка";
+            case CareAction.Tie: return "подвязка";
             case CareAction.Thin: return "прореживание";
             case CareAction.Weed: return "прополка";
             default: return "опрыскивание";
@@ -110,7 +130,13 @@ public static class CropCatalog
     /// <summary>Действия ухода для рубежа с индексом 0..4 (уровни 4, 8, 12, 16, 20).</summary>
     public static CareAction[] CareForMilestone(int index, CropInfo crop = null)
     {
-        var cycle = crop?.Name == "Морковь" ? CarrotCycle : Cycle;
-        return cycle[Mathf.Clamp(index, 0, cycle.Length - 1)];
+        index = Mathf.Clamp(index, 0, Cycle.Length - 1);
+        switch (crop?.Name)
+        {
+            case "Малина": return RaspberryCycle[index];
+            case "Редис": return RadishCycle[index];
+            case "Морковь": return CarrotCycle[index];
+            default: return Cycle[index];
+        }
     }
 }

@@ -279,8 +279,10 @@ public sealed class CarryBasket : XRGrabInteractable
     {
         // Older slots stored the dimensions of a sphere or a short cone for carrots.
         bool oldCarrot = crop.Name == "Морковь" && item.size.y < 2f * Mathf.Max(item.size.x, item.size.z);
+        // The detailed radish always has a fixed physical size, including saves made with the old sphere.
+        bool useModelSize = oldCarrot || crop.Name == "Редис" || crop.Name == "Малина";
         var fruit = Fruit.Spawn(crop, item.price, transform.TransformPoint(item.position),
-            transform.rotation, oldCarrot ? Fruit.SizeFor(crop) : item.size);
+            transform.rotation, useModelSize ? Fruit.SizeFor(crop) : item.size);
         if (TryStow(fruit)) return;
         // Older saves could contain a heap larger than the open carrying space.
         var storage = FruitBasket.Find();

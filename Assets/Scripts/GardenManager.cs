@@ -13,15 +13,11 @@ public class GardenManager : MonoBehaviour
     public long Collected { get; private set; }
     public long Sold { get; private set; }
 
-    [Tooltip("Текст на информационном щите (TextMesh)")]
-    public TextMesh Display;
-
     void Awake()
     {
         Instance = this;
         gameObject.AddComponent<GreenhouseAudio>();
         Coins = StartCoins;
-        UpdateDisplay();
     }
 
     void OnDestroy()
@@ -32,7 +28,6 @@ public class GardenManager : MonoBehaviour
     public void RecordHarvest(int fruits)
     {
         Collected += fruits;
-        UpdateDisplay();
     }
 
     /// <summary>Продажа урожая: монеты за плоды и счётчик плодов.</summary>
@@ -40,7 +35,6 @@ public class GardenManager : MonoBehaviour
     {
         Coins += coins;
         Sold += fruits;
-        UpdateDisplay();
     }
 
     public bool TrySpendCoins(int amount)
@@ -48,14 +42,12 @@ public class GardenManager : MonoBehaviour
         if (amount > Coins) return false;
 
         Coins -= amount;
-        UpdateDisplay();
         return true;
     }
 
     public void AddCoins(int amount)
     {
         Coins += amount;
-        UpdateDisplay();
     }
 
     public bool TrySpendCrystals(int amount)
@@ -63,14 +55,12 @@ public class GardenManager : MonoBehaviour
         if (amount > Crystals) return false;
 
         Crystals -= amount;
-        UpdateDisplay();
         return true;
     }
 
     public void AddCrystals(int amount)
     {
         Crystals += amount;
-        UpdateDisplay();
     }
 
     public void Restore(int coins, int crystals, long collected, long sold)
@@ -79,28 +69,12 @@ public class GardenManager : MonoBehaviour
         Collected = collected;
         Sold = sold;
         Crystals = crystals;
-        UpdateDisplay();
     }
 
     public void ResetHarvest()
     {
         Collected = 0;
         Sold = 0;
-        UpdateDisplay();
     }
 
-    string clockLine;
-
-    public void SetClock(System.DateTimeOffset time, GardenSeasons.Season season, string weatherCaption)
-    {
-        clockLine = GardenSeasons.Label(season) + " · " + time.ToString("dd.MM HH:mm", System.Globalization.CultureInfo.InvariantCulture)
-            + " МСК · " + GardenClock.Phase(time.Hour) + "\n" + weatherCaption + "\n";
-        UpdateDisplay();
-    }
-
-    void UpdateDisplay()
-    {
-        if (Display != null)
-            Display.text = clockLine + "Монеты: " + Coins + "\nКристаллы: " + Crystals + "\nСобрано: " + Collected + " · Продано: " + Sold;
-    }
 }

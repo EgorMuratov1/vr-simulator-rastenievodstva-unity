@@ -3,6 +3,7 @@ using System.IO;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
+using Art = GardenUi.Art;
 using UnityEngine.XR;
 using XRDevice = UnityEngine.XR.InputDevices;
 
@@ -14,79 +15,79 @@ public sealed class SaveSelection : MonoBehaviour
     const int Count = ExitIndex + 1;
     const float RowTop = 139f, RowStep = 62f, RowHeight = 54f;
     readonly Image[] rows = new Image[Count];
-    readonly Color wood = new Color(.33f, .21f, .13f);
-    readonly Color selected = new Color(.44f, .34f, .13f);
-    readonly Color cream = new Color(1f, .94f, .79f);
-    readonly Color demo = new Color(.18f, .33f, .23f);
     RectTransform panel;
     Canvas canvas;
     Text hint;
-    Font font;
     Camera viewer;
     Action<int> choose;
     bool held, hadTracking;
     Vector3 forward;
 
+    float entrance;
+    CanvasGroup opacity;
+
     public void Open(Action<int> onChoice)
     {
         choose = onChoice;
-        font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-        var board = new GameObject("Выбор сохранения", typeof(RectTransform), typeof(Canvas), typeof(Image));
-        panel = (RectTransform)board.transform;
-        panel.sizeDelta = new Vector2(720, 500);
-        panel.localScale = Vector3.one * .0014f;
-        canvas = board.GetComponent<Canvas>();
+        var root = new GameObject("Выбор сохранения", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler));
+        canvas = root.GetComponent<Canvas>();
         canvas.renderMode = RenderMode.WorldSpace;
-        var scaler = board.AddComponent<CanvasScaler>();
+        var surface = (RectTransform)root.transform;
+        surface.sizeDelta = new Vector2(720, 500);
+        surface.localScale = Vector3.one * .0014f;
+        var scaler = root.GetComponent<CanvasScaler>();
+        scaler.dynamicPixelsPerUnit = 3f;
         scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-        scaler.referenceResolution = new Vector2(720, 500);
+        scaler.referenceResolution = new Vector2(840, 560);
         scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
-        scaler.dynamicPixelsPerUnit = 1f;
-        board.GetComponent<Image>().color = new Color(.14f, .105f, .075f);
-        Label(panel, "Выбери сохранение", 39, 201, 62);
+        panel = GardenUi.Center(surface, "Сохранения", 720, 500);
+        GardenUi.Paint(panel, Art.Frame, Color.white);
+        opacity = panel.gameObject.AddComponent<CanvasGroup>();
+        opacity.alpha = 0f;
+        var crest = GardenUi.Picture(panel, "Эмблема", 34, 20, 45, 45, Art.Pill, GardenUi.Alpha(GardenUi.Mint, .16f));
+        GardenUi.Picture(crest.transform, "Теплица", 7, 7, 31, 31, Art.Greenhouse, GardenUi.Mint);
+        GardenUi.Label(panel, "Заголовок", 94, 13, 578, 58, "Выбери сохранение", 34, GardenUi.Ink, bold:true);
+
         for (int i = 0; i < Count; i++)
         {
-            var row = new GameObject("Выбор " + (i + 1), typeof(RectTransform), typeof(Image));
-            var rect = (RectTransform)row.transform;
-            rect.SetParent(panel, false);
-            rect.sizeDelta = new Vector2(652, RowHeight);
-            rect.anchoredPosition = new Vector2(0, RowTop - i * RowStep);
             bool rehearsal = i == DemoIndex;
-            rows[i] = row.GetComponent<Image>();
-            rows[i].color = rehearsal ? demo : wood;
-            string caption = i == ExitIndex ? "Выход из игры" : rehearsal ? "4   Демо показ · с начала" : (i + 1) + "   " + SlotLabel(i + 1);
-            Label(rect, caption, 25, 0, RowHeight);
+            bool exit = i == ExitIndex;
+            float y = 250f - RowTop + i * RowStep - RowHeight * .5f;
+            var row = GardenUi.Picture(panel, "Выбор " + (i + 1), 34, y, 652, RowHeight,
+                rehearsal ? Art.Jade : Art.Tile, Color.white).rectTransform;
+            rows[i] = GardenUi.Picture(row, "Фокус", 0, 0, 652, RowHeight, Art.Pill, GardenUi.Alpha(GardenUi.Mint, 0),
+                GardenUi.CornerExtent(rehearsal ? Art.Jade : Art.Tile));
+            if (exit)
+                GardenUi.Picture(row, "Выход", 15, 11, 32, 32, Art.Exit, GardenUi.Secondary);
+            else
+            {
+                var key = GardenUi.Picture(row, "Номер", 14, 8, 39, 38, Art.Pill, GardenUi.Alpha(GardenUi.Mint, .14f));
+                GardenUi.Label(key.transform, "Клавиша", 0, 0, 39, 38, (i + 1).ToString(), 20, GardenUi.Mint, TextAnchor.MiddleCenter, true);
+            }
+            string caption = exit ? "Выход из игры" : rehearsal ? "Демо показ" : "Сохранение " + (i + 1);
+            GardenUi.Label(row, "Название", 69, 0, 245, RowHeight, caption, 23, GardenUi.Ink, bold:rehearsal);
+            string state = exit ? "" : rehearsal ? "Начать с готовой теплицы" : SlotLabel(i + 1);
+            GardenUi.Label(row, "Состояние", 301, 0, 302, RowHeight, state, 18, GardenUi.Secondary, TextAnchor.MiddleRight);
+            GardenUi.Picture(row, "Далее", 612, 14, 25, 25, rehearsal ? Art.Play : Art.Next, GardenUi.Mint);
         }
-        hint = Label(panel, "ПК: мышь, 1–4 или Esc для выхода    ·    VR: взгляд и A/X\nВернуться сюда: F2 или удерживай меню левого контроллера", 18, -187, 76);
+        hint = GardenUi.Label(panel, "Управление", 36, 398, 648, 84,
+            "ПК  ·  мышь или 1–4     VR  ·  взгляд и A/X\nВернуться к слотам — F2 или удерживай левый стик", 18, GardenUi.Secondary);
         held = ConfirmDown();
     }
 
     static string SlotLabel(int slot)
     {
         string path = SaveFile.PathFor(slot);
-        if (!File.Exists(path)) return "Пустой слот · новая игра";
+        if (!File.Exists(path)) return "Пустой слот";
         var date = GardenClock.InMoscow(new DateTimeOffset(File.GetLastWriteTimeUtc(path)));
-        return "Продолжить · " + date.ToString("dd.MM.yyyy HH:mm") + " МСК";
+        return date.ToString("dd.MM.yyyy HH:mm") + " МСК";
     }
 
-    Text Label(RectTransform parent, string caption, int size, float y, float height)
+    public void ShowError(string message)
     {
-        var go = new GameObject("Надпись", typeof(RectTransform), typeof(Text));
-        var rect = (RectTransform)go.transform;
-        rect.SetParent(parent, false);
-        rect.sizeDelta = new Vector2(685, height);
-        rect.anchoredPosition = new Vector2(0, y);
-        var text = go.GetComponent<Text>();
-        text.font = font;
-        text.fontSize = size;
-        text.color = cream;
-        text.alignment = TextAnchor.MiddleCenter;
-        text.raycastTarget = false;
-        text.text = caption;
-        return text;
+        hint.color = GardenUi.Honey;
+        hint.text = message;
     }
-
-    public void ShowError(string message) => hint.text = message;
 
     static bool ConfirmDown()
     {
@@ -99,6 +100,11 @@ public sealed class SaveSelection : MonoBehaviour
     void LateUpdate()
     {
         if (choose == null) return;
+        entrance = Mathf.MoveTowards(entrance, 1f, Time.unscaledDeltaTime / .18f);
+        float eased = GardenUi.Ease(entrance);
+        opacity.alpha = eased;
+        panel.localScale = Vector3.one * Mathf.Lerp(.976f, 1f, eased);
+        var surface = (RectTransform)canvas.transform;
         var keys = Keyboard.current;
         if (keys != null)
         {
@@ -119,7 +125,7 @@ public sealed class SaveSelection : MonoBehaviour
             if (canvas.renderMode != RenderMode.ScreenSpaceOverlay)
             {
                 canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-                panel.localScale = Vector3.one;
+                surface.localScale = Vector3.one;
             }
             hit = mouse != null && RectTransformUtility.ScreenPointToLocalPointInRectangle(
                 panel, mouse.position.ReadValue(), null, out point);
@@ -129,8 +135,8 @@ public sealed class SaveSelection : MonoBehaviour
             if (canvas.renderMode != RenderMode.WorldSpace)
             {
                 canvas.renderMode = RenderMode.WorldSpace;
-                panel.sizeDelta = new Vector2(720, 500);
-                panel.localScale = Vector3.one * .0014f;
+                surface.sizeDelta = new Vector2(720, 500);
+                surface.localScale = Vector3.one * .0014f;
                 forward = Vector3.zero;
             }
             var eye = viewer.transform;
@@ -142,7 +148,7 @@ public sealed class SaveSelection : MonoBehaviour
                 if (forward == Vector3.zero) forward = Vector3.forward;
             }
             hadTracking = tracked;
-            panel.SetPositionAndRotation(eye.position + forward * 1.3f, Quaternion.LookRotation(forward));
+            surface.SetPositionAndRotation(eye.position + forward * 1.3f, Quaternion.LookRotation(forward));
             var gaze = new Ray(eye.position, eye.forward);
             Ray ray = mouse != null && (!tracked || click) ? viewer.ScreenPointToRay(mouse.position.ReadValue()) : gaze;
             hit = new Plane(forward, panel.position).Raycast(ray, out float distance);
@@ -155,7 +161,8 @@ public sealed class SaveSelection : MonoBehaviour
             if (row >= 0 && row < Count && Mathf.Abs(point.x) <= 326 && Mathf.Abs(point.y - RowTop + row * RowStep) <= RowHeight * .5f)
                 focus = row;
         }
-        for (int i = 0; i < Count; i++) rows[i].color = i == focus ? selected : i == DemoIndex ? demo : wood;
+        for (int i = 0; i < Count; i++)
+            rows[i].color = GardenUi.Alpha(GardenUi.Mint, Mathf.Lerp(rows[i].color.a, i == focus ? .24f : 0f, GardenUi.Blend));
         bool down = ConfirmDown();
         bool confirm = click || (down && !held);
         held = down;
@@ -176,8 +183,8 @@ public sealed class SaveSelection : MonoBehaviour
     public void Close()
     {
         choose = null;
-        panel.gameObject.SetActive(false);
-        Destroy(panel.gameObject);
+        canvas.gameObject.SetActive(false);
+        Destroy(canvas.gameObject);
         Destroy(this);
     }
 }

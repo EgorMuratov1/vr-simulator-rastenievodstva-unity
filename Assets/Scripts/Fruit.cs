@@ -19,11 +19,25 @@ public class Fruit : MonoBehaviour
     }
     public MeshCollider Hull { get; internal set; }
 
-    internal static MeshCollider AddHull(GameObject visual)
+    static Mesh RadishHull => Resources.Load<Mesh>("RadishStages/Meshes/HarvestHull");
+
+    static Mesh RaspberryHull => Resources.Load<Mesh>("RaspberryStages/Meshes/HarvestHull");
+
+    static Mesh ContactMesh(CropInfo crop, GameObject visual)
+    {
+        switch (crop.Name)
+        {
+            case "Малина": return RaspberryHull;
+            case "Редис": return RadishHull;
+            default: return visual.GetComponent<MeshFilter>().sharedMesh;
+        }
+    }
+
+    internal static MeshCollider AddHull(GameObject visual, CropInfo crop)
     {
         var hull = visual.AddComponent<MeshCollider>();
+        hull.sharedMesh = ContactMesh(crop, visual);
         hull.convex = true;
-        hull.sharedMesh = visual.GetComponent<MeshFilter>().sharedMesh;
         hull.contactOffset = 0.001f;
         return hull;
     }
@@ -34,6 +48,8 @@ public class Fruit : MonoBehaviour
 
     public static Vector3 SizeFor(CropInfo crop)
     {
+        if (crop.Name == "Малина") return RaspberryHull.bounds.size;
+        if (crop.Name == "Редис") return RadishHull.bounds.size;
         if (crop.Name == "Морковь")
         {
             var carrot = Resources.Load<GameObject>("CarrotStages/Harvest");
@@ -48,7 +64,7 @@ public class Fruit : MonoBehaviour
         go.transform.SetPositionAndRotation(position, rotation ?? Quaternion.identity);
 
         var visual = CreateVisual(crop, go.transform, size ?? SizeFor(crop));
-        var hull = AddHull(visual);
+        var hull = AddHull(visual, crop);
 
         var rb = go.AddComponent<Rigidbody>();
         rb.collisionDetectionMode = CollisionDetectionMode.ContinuousSpeculative;
@@ -69,7 +85,11 @@ public class Fruit : MonoBehaviour
     public static GameObject CreateVisual(CropInfo crop, Transform parent, Vector3 size)
     {
         GameObject body;
-        if (crop.Name == "Морковь")
+        if (crop.Name == "Малина")
+            body = Instantiate(Resources.Load<GameObject>("RaspberryStages/Harvest"));
+        else if (crop.Name == "Редис")
+            body = Instantiate(Resources.Load<GameObject>("RadishStages/Ripe"));
+        else if (crop.Name == "Морковь")
             body = Instantiate(Resources.Load<GameObject>("CarrotStages/Harvest"));
         else if (crop.Name == "Помидор")
         {
@@ -87,7 +107,7 @@ public class Fruit : MonoBehaviour
         body.name = "Тело";
         body.transform.SetParent(parent, false);
         body.transform.localPosition = Vector3.zero;
-        var bounds = body.GetComponent<MeshFilter>().sharedMesh.bounds;
+        var bounds = ContactMesh(crop, body).bounds;
         var meshSize = bounds.size;
         body.transform.localScale = new Vector3(size.x / meshSize.x, size.y / meshSize.y, size.z / meshSize.z);
 

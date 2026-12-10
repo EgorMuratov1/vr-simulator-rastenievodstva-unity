@@ -71,7 +71,7 @@ public class Plant : MonoBehaviour
         if (Yield().Fruits == 0)
         {
             HarvestFinished = true;
-            Destroy(gameObject);
+            Destroy(gameObject, Crop.Name == "Малина" ? 1.2f : Crop.Name == "Помидор" ? .30f : 0f);
         }
         GameSaver.RequestSave();
     }
@@ -117,8 +117,13 @@ public class Plant : MonoBehaviour
         _pending.Clear();
         foreach (int action in save.pendingCare) _pending.Add((CareAction)action);
         bool skippedOldPruning = crop.Name == "Морковь" && _pending.Remove(CareAction.Prune);
+        if (crop.Name == "Малина" && _pending.Remove(CareAction.Prune))
+            _pending.Add(Level == 16 ? CareAction.Tie : CareAction.Spray);
         _pullTargetsBuilt = false;
-        _pulledPlants = save.hasCarrotHandCare ? save.pulledPlants & ((1 << GardenPullTarget.Count) - 1) : 0;
+        // Old radishes could be saved halfway through the generic pruning milestone.
+        if (crop.Name == "Редис" && _pending.Remove(CareAction.Prune))
+            _pending.Add(Level == 8 ? CareAction.Thin : CareAction.Water);
+        _pulledPlants = (save.hasCarrotHandCare || crop.Name == "Редис") ? save.pulledPlants & ((1 << GardenPullTarget.Count) - 1) : 0;
         if (crop.Name == "Морковь" && !save.hasCarrotHandCare && (NeedsCare || skippedOldPruning))
         {
             // Only migrate unfinished milestones. Keep care that was already completed.
@@ -242,6 +247,17 @@ public class Plant : MonoBehaviour
     {
         if (action == CareAction.Prune && CutsRemaining != 0) return false;
         if ((action == CareAction.Thin || action == CareAction.Weed) && PullsRemaining != 0) return false;
+        if (action == CareAction.Tie) return false;
+        return FinishCare(action);
+    }
+
+    internal bool SecureCane()
+    {
+        return !HarvestFinished && Crop.Name == "Малина" && Level == 16 && FinishCare(CareAction.Tie);
+    }
+
+    bool FinishCare(CareAction action)
+    {
         if (!_pending.Remove(action)) return false;
 
         if (!NeedsCare)
@@ -334,37 +350,57 @@ public class Plant : MonoBehaviour
 
     // ---------- указатели (контроллеры) ----------
 
-    static readonly List<Transform> _pointers = new List<Transform>();
-    static float _pointersRefresh;
+    static readonly List<Transform> _pointers = new List<Transform>(2);
+    static float _pointersRefresh = -1f;
+    static int _aimFrame = -1;
+    static Plant _pointed;
 
-    /// <summary>Трансформы интеракторов, от которых пускаются лучи.</summary>
     public static List<Transform> Pointers()
     {
-        if (Time.unscaledTime >= _pointersRefresh)
-        {
-            _pointersRefresh = Time.unscaledTime + 2f;
-            _pointers.Clear();
-            foreach (var interactor in Object.FindObjectsByType<XRBaseInteractor>(FindObjectsSortMode.None))
-            {
-                _pointers.Add(interactor.transform);
-            }
-        }
+        if (Time.unscaledTime < _pointersRefresh && _pointers.Count > 0 && _pointers[0] != null) return _pointers;
+        if (_pointers.Count == 0 && Time.unscaledTime < _pointersRefresh) return _pointers;
+        _pointersRefresh = Time.unscaledTime + 1f;
+        _pointers.Clear();
+        var right = HarvestInput.AimOrigin(HarvestInput.FindPointer(InteractorHandedness.Right));
+        var left = HarvestInput.AimOrigin(HarvestInput.FindPointer(InteractorHandedness.Left));
+        if (right != null) _pointers.Add(right);
+        if (left != null) _pointers.Add(left);
         return _pointers;
     }
 
+    // One target per frame, even when several crops and both controller rays are close together.
     public bool PointedAt()
     {
-        foreach (var pointer in Pointers())
+        if (_aimFrame == Time.frameCount) return _pointed == this;
+        _aimFrame = Time.frameCount;
+        _pointed = null;
+        var eye = Camera.main;
+        if (eye == null) return false;
+        if (eye.stereoEnabled || UnityEngine.XR.XRSettings.isDeviceActive)
         {
-            if (pointer == null) continue;
-
-            if (Physics.Raycast(pointer.position, pointer.forward, out var hit, 4f, ~0, QueryTriggerInteraction.Ignore)
-                && hit.collider.GetComponentInParent<Plant>() == this)
+            var pointers = Pointers();
+            foreach (var pointer in pointers)
             {
-                return true;
+                if (pointer == null) continue;
+                _pointed = PlantOn(new Ray(pointer.position, pointer.forward));
+                if (_pointed != null) break;
             }
+            if (pointers.Count == 0) _pointed = PlantOn(new Ray(eye.transform.position, eye.transform.forward));
         }
-        return false;
+        else
+        {
+            var mouse = UnityEngine.InputSystem.Mouse.current;
+            Ray ray = mouse != null ? eye.ScreenPointToRay(mouse.position.ReadValue()) :
+                eye.ViewportPointToRay(new Vector3(.5f, .5f));
+            _pointed = PlantOn(ray);
+        }
+        return _pointed == this;
+    }
+
+    static Plant PlantOn(Ray ray)
+    {
+        return Physics.Raycast(ray, out var hit, 4f, ~0, QueryTriggerInteraction.Ignore)
+            ? hit.collider.GetComponentInParent<Plant>() : null;
     }
 
     // ---------- внешний вид ----------
@@ -381,23 +417,25 @@ public class Plant : MonoBehaviour
         if (_visual == null) return;
 
         float growth = Level / (float)MaxLevel;
-        float scale = Mathf.Lerp(0.3f, MaxSize, growth);
+        // These staged assets are authored at their final physical size for each level.
+        float scale = Crop.Name == "Редис" || Crop.Name == "Малина" ? 1f : Mathf.Lerp(0.3f, MaxSize, growth);
         _visual.localScale = new Vector3(scale, scale, scale);
 
         if (_model != null)
         {
             float health = Mathf.Clamp01(Water * 2f) * 0.5f + growth * 0.5f;
             if (HarvestFinished || _model.HandHarvestReady) return;
-            bool usesYieldModel = Crop.Name == "Помидор" || Crop.Name == "Морковь";
+            bool usesYieldModel = Crop.Name == "Помидор" || Crop.Name == "Малина" || Crop.PulledByTops;
             _model.Apply(CurrentStage, health, usesYieldModel ? Stats.FruitCount(Crop) : int.MaxValue);
+            if (Crop.Name == "Малина") _model.PrepareCaneTie(this);
             _model.UpdatePruning(this, NeedsPruning, _prunedParts);
-            if (!_pullTargetsBuilt && Crop.Name == "Морковь")
+            if (!_pullTargetsBuilt && Crop.PulledByTops)
             {
                 _pullTargetsBuilt = true;
                 var action = NeedsAction(CareAction.Thin) ? CareAction.Thin : CareAction.Weed;
                 for (int i = 0; i < GardenPullTarget.Count; i++)
                     if (CanPull(action, i))
-                        GardenPullTarget.Create(this, action, i, _model.CarrotCarePosition(action, i));
+                        GardenPullTarget.Create(this, action, i, _model.RootCarePosition(action, i));
             }
             if (IsRipe) _model.PrepareHandHarvest(this, Stats.FruitCount(Crop));
         }

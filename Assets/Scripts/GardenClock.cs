@@ -12,34 +12,40 @@ public sealed class GardenClock : MonoBehaviour
     [SerializeField] Light greenhouseLamp;
     [SerializeField] GardenSeasons seasons;
 
-    GardenManager manager;
     MoscowWeather weather;
     Material originalSky, sky;
     float nextCheck;
     long displayedMinute = -1;
-    int? selectedHour;
+    internal const int LastMinuteOfDay = 24 * 60 - 1;
+    int? selectedMinute;
     GardenSeasons.Season? selectedSeason;
     GardenWeather? selectedWeather;
     GardenPrecipitation precipitation;
 
-    internal bool FollowRealTime => !selectedHour.HasValue;
-    internal int Hour => selectedHour ?? Now.Hour;
+    internal DateTimeOffset DisplayTime { get; private set; }
+    internal string WeatherCaption { get; private set; }
+    internal bool FollowRealTime => !selectedMinute.HasValue;
+    internal int Hour => DisplayTime.Hour;
+    internal int MinuteOfDay => DisplayTime.Hour * 60 + DisplayTime.Minute;
     internal GardenSeasons.Season Season { get; private set; }
     internal GardenWeather Weather { get; private set; }
 
-    internal void SetHour(int hour)
+    internal void SetHour(int hour) => SetMinuteOfDay(Mathf.Clamp(hour, 0, 23) * 60);
+
+    internal void SetMinuteOfDay(int minute)
     {
-        hour = Mathf.Clamp(hour, 0, 23);
-        if (selectedHour == hour) return;
-        selectedHour = hour;
-        Refresh(true);
+        minute = Mathf.Clamp(minute, 0, LastMinuteOfDay);
+        if (selectedMinute == minute) return;
+        selectedMinute = minute;
+        ApplyTime(Now);
     }
 
     internal void SetFollowRealTime(bool follow)
     {
         if (follow == FollowRealTime) return;
-        selectedHour = follow ? (int?)null : Now.Hour;
-        Refresh(true);
+        DateTimeOffset now = Now;
+        selectedMinute = follow ? (int?)null : now.Hour * 60 + now.Minute;
+        ApplyTime(now);
     }
 
     internal void NextSeason()
@@ -56,7 +62,7 @@ public sealed class GardenClock : MonoBehaviour
 
     internal void RestoreMoscow()
     {
-        selectedHour = null;
+        selectedMinute = null;
         selectedSeason = null;
         selectedWeather = null;
         Refresh(true);
@@ -72,7 +78,6 @@ public sealed class GardenClock : MonoBehaviour
 
     void Start()
     {
-        manager = GetComponent<GardenManager>();
         weather = new MoscowWeather(Now);
         originalSky = RenderSettings.skybox;
         if (originalSky != null && originalSky.HasProperty("_Exposure"))
@@ -95,7 +100,7 @@ public sealed class GardenClock : MonoBehaviour
 
     void OnApplicationPause(bool paused)
     {
-        if (!paused && manager != null) Refresh();
+        if (!paused && weather != null) Refresh();
     }
 
     void Refresh(bool force = false)
@@ -104,8 +109,6 @@ public sealed class GardenClock : MonoBehaviour
         DateTimeOffset now = Now;
         long minute = now.Ticks / TimeSpan.TicksPerMinute;
         bool weatherChanged = weather.Tick(now);
-        DateTimeOffset shown = selectedHour.HasValue
-            ? new DateTimeOffset(now.Year, now.Month, now.Day, selectedHour.Value, 0, 0, now.Offset) : now;
         if (force || minute != displayedMinute || weatherChanged)
         {
             displayedMinute = minute;
@@ -113,10 +116,16 @@ public sealed class GardenClock : MonoBehaviour
             Weather = selectedWeather ?? weather.WeatherAt(now);
             seasons.Apply(Season);
             precipitation.Apply(Weather);
-            manager.SetClock(shown, Season, selectedWeather.HasValue
-                ? GardenPrecipitation.Label(Weather) + " · вручную" : weather.CaptionAt(now));
+            WeatherCaption = selectedWeather.HasValue ? "Погода выбрана вручную" : weather.CaptionAt(now);
         }
-        ApplyLighting((float)shown.TimeOfDay.TotalHours);
+        ApplyTime(now);
+    }
+
+    void ApplyTime(DateTimeOffset now)
+    {
+        DisplayTime = selectedMinute.HasValue
+            ? new DateTimeOffset(now.Date, now.Offset).AddMinutes(selectedMinute.Value) : now;
+        ApplyLighting((float)DisplayTime.TimeOfDay.TotalHours);
     }
 
     void ApplyLighting(float hour)

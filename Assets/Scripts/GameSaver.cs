@@ -112,6 +112,8 @@ public class GameSaver : MonoBehaviour
         {
             if (data != null) Restore(data, rehearsal ? 0f :
                 (float)(DateTime.UtcNow - new DateTime(data.savedAtTicks, DateTimeKind.Utc)).TotalSeconds);
+            FindAnyObjectByType<GardenPhotoLine>()?.OpenAlbum(PhotoAlbum);
+            FindAnyObjectByType<GardenPhotoAlbum>()?.OpenAlbum(PhotoAlbum);
             if (rehearsal)
                 foreach (var can in WaterStream.Active) can.EmptyForRehearsal();
         }

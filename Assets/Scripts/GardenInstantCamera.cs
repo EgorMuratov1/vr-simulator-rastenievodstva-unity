@@ -190,7 +190,7 @@ public sealed class GardenInstantCamera : XRGrabInteractable
             archival = ReadFrame(capture);
             var saver = FindAnyObjectByType<GameSaver>();
             string album = saver != null ? saver.PhotoAlbum : "slot_1";
-            string folder = Path.Combine(Application.persistentDataPath, "Photos", album);
+            string folder = GardenPhotoFiles.Folder(album);
             Directory.CreateDirectory(folder);
             string path = Path.Combine(folder, GardenClock.Now.ToString("yyyyMMdd-HHmmssfff", System.Globalization.CultureInfo.InvariantCulture) + "-" + Guid.NewGuid().ToString("N") + ".jpg");
             string temp = path + ".tmp";
@@ -202,7 +202,7 @@ public sealed class GardenInstantCamera : XRGrabInteractable
             paper.Apply(false, true);
             var card = Instantiate(printPrefab, slot.position, slot.rotation);
             pending = card.GetComponent<GardenPhotoCard>();
-            pending.Initialize(paper, GetComponent<BoxCollider>());
+            pending.Initialize(paper, GetComponent<BoxCollider>(), Path.GetFileName(path));
             paper = null;
             feed = 0;
             pending.Follow(slot, 0f);

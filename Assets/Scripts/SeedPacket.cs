@@ -1,12 +1,14 @@
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.UI;
+using Art = GardenUi.Art;
 using UnityEngine.XR.Interaction.Toolkit.Interactables;
 using UnityEngine.XR.Interaction.Toolkit.Interactors;
 
 /// <summary>
 /// Пакетик с семенами: поднесите его к грядке, чтобы посадить растение.
 /// Название должно совпадать с CropCatalog. Купленные в магазине (Consumable) расходуются при посадке.
-/// Название и тир видны у одного пакетика, на который навели руку или который держат.
+/// Каждая рука показывает название и редкость своего пакета семян.
 /// </summary>
 public class SeedPacket : MonoBehaviour
 {
@@ -14,12 +16,12 @@ public class SeedPacket : MonoBehaviour
     public bool Consumable;
 
     const float LabelHeight = 0.1f;
-    const float TitleCharSize = 0.0031f;
+    const float LabelScale = .00072f;
+    CanvasGroup labelOpacity;
 
-    static Font _font;
-    static Sprite _star, _plate;
     static readonly List<SeedPacket> ActivePackets = new List<SeedPacket>();
-    static SeedPacket _focused;
+    static SeedPacket leftFocus, rightFocus;
+    bool HasFocus => this == leftFocus || this == rightFocus;
     static int _focusFrame = -1;
     XRGrabInteractable _grab;
     Transform _label;
@@ -84,49 +86,71 @@ public class SeedPacket : MonoBehaviour
     void OnDisable()
     {
         ActivePackets.Remove(this);
-        if (_focused == this) SetFocus(null);
+        if (leftFocus == this) leftFocus = null;
+        if (rightFocus == this) rightFocus = null;
+        if (_label != null) _label.gameObject.SetActive(false);
     }
 
-    static void SetFocus(SeedPacket next)
+    struct HandFocus
     {
-        if (_focused == next) return;
-        if (_focused != null && _focused._label != null)
-            _focused._label.gameObject.SetActive(false);
-        _focused = next;
-        if (next == null) return;
-        if (next._label == null) next.BuildLabels();
-        next._label.gameObject.SetActive(true);
+        public SeedPacket packet;
+        bool held;
+        float distance;
+
+        public void Consider(SeedPacket candidate, bool selected, Transform hand, SeedPacket previous)
+        {
+            float d = (hand.position - candidate.transform.position).sqrMagnitude;
+            if (packet != null && (held && !selected || held == selected &&
+                (d > distance || d == distance && packet == previous))) return;
+            packet = candidate;
+            held = selected;
+            distance = d;
+        }
     }
 
     static void UpdateFocus()
     {
-        SeedPacket held = null;
-        SeedPacket nearest = null;
-        float bestDistance = float.PositiveInfinity;
-        foreach (var packet in ActivePackets)
+        HandFocus left = default, right = default;
+        if (!EnvironmentDebugMenu.BlocksWorldInput)
+            foreach (var packet in ActivePackets)
+            {
+                var grab = packet._grab;
+                if (grab == null || !grab.isActiveAndEnabled) continue;
+                foreach (var hand in grab.interactorsSelecting)
+                    Consider(hand as XRBaseInteractor, packet, true, ref left, ref right);
+                foreach (var hand in grab.interactorsHovering)
+                    Consider(hand as XRBaseInteractor, packet, false, ref left, ref right);
+            }
+
+        var oldLeft = leftFocus;
+        var oldRight = rightFocus;
+        leftFocus = left.packet;
+        rightFocus = right.packet;
+        if (oldLeft != null && !oldLeft.HasFocus) oldLeft._label.gameObject.SetActive(false);
+        if (oldRight != null && oldRight != oldLeft && !oldRight.HasFocus) oldRight._label.gameObject.SetActive(false);
+        if (leftFocus != null) leftFocus.ShowLabel();
+        if (rightFocus != null && rightFocus != leftFocus) rightFocus.ShowLabel();
+    }
+
+    static void Consider(XRBaseInteractor hand, SeedPacket packet, bool held, ref HandFocus left, ref HandFocus right)
+    {
+        if (hand == null || hand is XRSocketInteractor) return;
+        if (hand.handedness == InteractorHandedness.Left) left.Consider(packet, held, hand.transform, leftFocus);
+        else if (hand.handedness == InteractorHandedness.Right) right.Consider(packet, held, hand.transform, rightFocus);
+    }
+
+    void ShowLabel()
+    {
+        if (_label == null)
         {
-            var grab = packet._grab;
-            if (grab == null || !grab.isActiveAndEnabled) continue;
-            foreach (var hand in grab.interactorsSelecting)
-            {
-                if (hand is XRSocketInteractor) continue;
-                // При захвате двумя руками разных пакетиков сохраняем текущую подпись.
-                if (held == null || packet == _focused) held = packet;
-                break;
-            }
-            if (held != null) continue;
-            foreach (var hand in grab.interactorsHovering)
-            {
-                if (hand is XRSocketInteractor) continue;
-                float distance = (hand.transform.position - packet.transform.position).sqrMagnitude;
-                if (distance < bestDistance || (distance == bestDistance && packet == _focused))
-                {
-                    bestDistance = distance;
-                    nearest = packet;
-                }
-            }
+            BuildLabels();
+            labelOpacity.alpha = 0f;
         }
-        SetFocus(held != null ? held : nearest);
+        else if (!_label.gameObject.activeSelf)
+        {
+            labelOpacity.alpha = 0f;
+            _label.gameObject.SetActive(true);
+        }
     }
 
     void LateUpdate()
@@ -136,15 +160,32 @@ public class SeedPacket : MonoBehaviour
             _focusFrame = Time.frameCount;
             UpdateFocus();
         }
-        if (_focused != this) return;
-
-        // всегда над пакетиком по мировой вертикали, даже если его перевернули
-        _label.position = transform.position + Vector3.up * LabelHeight;
-
+        if (!HasFocus) return;
+        labelOpacity.alpha = Mathf.MoveTowards(labelOpacity.alpha, 1f, Time.unscaledDeltaTime / .12f);
+        Vector3 position = transform.position + Vector3.up * LabelHeight;
         var cam = Camera.main;
-        if (cam == null) return;
-
-        _label.rotation = Quaternion.LookRotation(_label.position - cam.transform.position);
+        if (cam == null) { _label.position = position; return; }
+        var eye = cam.transform;
+        var other = this == leftFocus ? rightFocus : leftFocus;
+        if (other != null && other != this)
+        {
+            // Compare angular sizes: two packets at different depths can still overlap in the headset.
+            Vector3 a = eye.InverseTransformPoint(position);
+            Vector3 b = eye.InverseTransformPoint(other.transform.position + Vector3.up * LabelHeight);
+            if (a.z > .02f && b.z > .02f)
+            {
+                Vector2 size = ((RectTransform)_label).sizeDelta * (LabelScale / a.z);
+                Vector2 otherSize = ((RectTransform)other._label).sizeDelta * (LabelScale / b.z);
+                if (Mathf.Abs(a.x / a.z - b.x / b.z) < (size.x + otherSize.x) * .5f + .014f)
+                {
+                    float gap = (size.y + otherSize.y) * .5f + .014f;
+                    float difference = a.y / a.z - b.y / b.z;
+                    float direction = Mathf.Abs(difference) < .008f ? (this == leftFocus ? 1f : -1f) : Mathf.Sign(difference);
+                    position += eye.up * (direction * Mathf.Max(0f, gap - Mathf.Abs(difference)) * .5f * a.z);
+                }
+            }
+        }
+        _label.SetPositionAndRotation(position, Quaternion.LookRotation(position - eye.position, Vector3.up));
     }
 
     /// <summary>Пересоздать надпись. Можно вызвать и в редакторе, и в игре.</summary>
@@ -163,131 +204,27 @@ public class SeedPacket : MonoBehaviour
             else DestroyImmediate(child);
         }
 
-        var font = LabelFont();
         var crop = CropCatalog.Find(CropName);
-
-        // пакетик с единичным масштабом: надпись получает мировой масштаб 1
-        float s = transform.lossyScale.x;
-        var label = new GameObject("Подпись");
-        label.transform.SetParent(transform, false);
-        label.transform.localPosition = new Vector3(0f, LabelHeight / s, 0f);
-        label.transform.localScale = Vector3.one / s;
-        _label = label.transform;
-        label.SetActive(!Application.isPlaying || _focused == this);
-
-        var title = AddText(_label, font, CropName, 64, TitleCharSize, 0f);
-        Bounds ink = title.localBounds;
-        float halfWidth = Mathf.Max(.040f, ink.extents.x + Mathf.Abs(ink.center.x),
-            crop != null ? .011f * crop.Tier : 0f);
-        float bottom = Mathf.Min(ink.min.y, crop != null ? -.035f : 0f) - .004f;
-        float top = Mathf.Max(.012f, ink.max.y) + .004f;
-        if (_plate == null)
-        {
-            var white = Texture2D.whiteTexture;
-            _plate = Sprite.Create(white, new Rect(0, 0, white.width, white.height),
-                Vector2.one * .5f, white.width);
-        }
-        var plate = new GameObject("Фон подписи").AddComponent<SpriteRenderer>();
-        plate.transform.SetParent(_label, false);
-        plate.transform.localPosition = new Vector3(0f, (bottom + top) * .5f, .002f);
-        plate.transform.localScale = new Vector3(2f * (halfWidth + .008f), top - bottom, 1f);
-        plate.sprite = _plate;
-        plate.color = new Color(.09f, .14f, .12f, 1f);
-        if (crop != null) AddStars(_label, crop.Tier);
-    }
-
-    static void AddStars(Transform parent, int count)
-    {
-        const float spacing = 0.022f;
-        const float y = -0.024f;
-        float startX = -(count - 1) * spacing * 0.5f;
-
-        for (int i = 0; i < count; i++)
-        {
-            var go = new GameObject("Звезда");
-            go.transform.SetParent(parent, false);
-            go.transform.localPosition = new Vector3(startX + i * spacing, y, 0f);
-
-            var sprite = go.AddComponent<SpriteRenderer>();
-            sprite.sortingOrder = 2;
-            sprite.sprite = StarSprite();
-            sprite.color = new Color(0.96f, 0.76f, 0.29f);
-        }
-    }
-
-    static Sprite StarSprite()
-    {
-        if (_star != null) return _star;
-
-        const int size = 64;
-        var points = new Vector2[10];
-        for (int i = 0; i < points.Length; i++)
-        {
-            float angle = Mathf.PI / 2f + i * Mathf.PI / 5f;
-            float radius = i % 2 == 0 ? 30f : 13f;
-            points[i] = new Vector2(32f + Mathf.Cos(angle) * radius, 32f + Mathf.Sin(angle) * radius);
-        }
-
-        var tex = new Texture2D(size, size, TextureFormat.RGBA32, false) { hideFlags = HideFlags.DontSave };
-        var pixels = new Color32[size * size];
-        for (int y = 0; y < size; y++)
-        {
-            for (int x = 0; x < size; x++)
-            {
-                bool inside = InPolygon(points, x + 0.5f, y + 0.5f);
-                pixels[y * size + x] = new Color32(255, 255, 255, (byte)(inside ? 255 : 0));
-            }
-        }
-
-        tex.SetPixels32(pixels);
-        tex.Apply();
-        tex.wrapMode = TextureWrapMode.Clamp;
-
-        // 64 пикселя = 2 см в мире
-        _star = Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 3200f);
-        _star.name = "Звезда";
-        return _star;
-    }
-
-    static bool InPolygon(Vector2[] polygon, float x, float y)
-    {
-        bool inside = false;
-        for (int i = 0, j = polygon.Length - 1; i < polygon.Length; j = i++)
-        {
-            if ((polygon[i].y > y) != (polygon[j].y > y) &&
-                x < (polygon[j].x - polygon[i].x) * (y - polygon[i].y) / (polygon[j].y - polygon[i].y) + polygon[i].x)
-            {
-                inside = !inside;
-            }
-        }
-        return inside;
-    }
-
-    static MeshRenderer AddText(Transform parent, Font font, string text, int fontSize, float charSize, float y)
-    {
-        var go = new GameObject("Текст");
-        go.transform.SetParent(parent, false);
-        go.transform.localPosition = new Vector3(0f, y, 0f);
-
-        var mesh = go.AddComponent<TextMesh>();
-        mesh.font = font;
-        mesh.text = text;
-        mesh.fontSize = fontSize;
-        mesh.characterSize = charSize;
-        mesh.anchor = TextAnchor.MiddleCenter;
-        mesh.alignment = TextAlignment.Center;
-        mesh.color = new Color(0.98f, 0.97f, 0.9f);
-        var renderer = go.GetComponent<MeshRenderer>();
-        renderer.sharedMaterial = font.material;
-        renderer.sortingOrder = 2;
-        return renderer;
-    }
-
-    static Font LabelFont()
-    {
-        if (_font != null) return _font;
-        _font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-        if (_font == null) _font = Resources.GetBuiltinResource<Font>("Arial.ttf");
-        return _font;
+        var label = new GameObject("Подпись", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler), typeof(CanvasGroup));
+        var rect = (RectTransform)label.transform;
+        rect.SetParent(transform, false);
+        float parentScale = Mathf.Max(.0001f, Mathf.Abs(transform.lossyScale.x));
+        rect.localPosition = Vector3.up * (LabelHeight / parentScale);
+        rect.localScale = Vector3.one * (LabelScale / parentScale);
+        _label = rect;
+        label.GetComponent<Canvas>().renderMode = RenderMode.WorldSpace;
+        label.GetComponent<Canvas>().sortingOrder = 6;
+        label.GetComponent<CanvasScaler>().dynamicPixelsPerUnit = 3f;
+        labelOpacity = label.GetComponent<CanvasGroup>();
+        GardenUi.Paint(rect, Art.Frame, Color.white);
+        GardenUi.Picture(rect, "Семена", 10, 8, 29, 29, Art.Seeds, GardenUi.Mint);
+        var title = GardenUi.Label(rect, "Культура", 49, 3, 340, 39, CropName, 24, GardenUi.Ink, bold:true);
+        float width = Mathf.Max(150, Mathf.Ceil(title.preferredWidth) + 63);
+        title.rectTransform.sizeDelta = new Vector2(width - 55, 39);
+        rect.sizeDelta = new Vector2(width, crop == null ? 46 : 68);
+        if (crop != null)
+            for (int i = 0; i < crop.Tier; i++)
+                GardenUi.Picture(rect, "Редкость", 49 + i * 19, 42, 16, 16, Art.Star, GardenUi.Honey);
+        label.SetActive(!Application.isPlaying || HasFocus);
     }
 }
