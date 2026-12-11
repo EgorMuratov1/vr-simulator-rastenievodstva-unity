@@ -14,7 +14,8 @@ public sealed class EnvironmentDebugMenu : MonoBehaviour
     enum Control
     {
         None, Follow, Time, Season, Weather, Reset, Close, EarlierMinute, LaterMinute,
-        OverviewTab, SeedTab, PreviousSeeds, NextSeeds, Seed1, Seed2, Seed3, Seed4, Seed5, Seed6
+        OverviewTab, SeedTab, PreviousSeeds, NextSeeds, Seed1, Seed2, Seed3, Seed4, Seed5, Seed6,
+        ComfortTab, Sitting, Standing, Measure, Lower, Higher
     }
     const int SeedsPerPage = 6;
     const float Width = 888f, Height = 554f, TrackStart = 20f, TrackEnd = 432f;
@@ -35,13 +36,17 @@ public sealed class EnvironmentDebugMenu : MonoBehaviour
     readonly RawImage[] seedPictures = new RawImage[SeedsPerPage];
     Text pageLabel, seedFeedback;
     int seedPageIndex;
-    bool viewingSeeds, leftSelect, leftDragging;
+    Control currentTab;
+    GardenWorkHeight workHeight;
+    RectTransform comfortPage;
+    Text heightValue, heightMessage;
+    bool measuring, waitForRelease, leftSelect, leftDragging;
     Image modeTrack, phaseIcon, weatherIcon;
     Text timeText, dateText, phaseText, sliderTimeText, seasonText, weatherText, weatherSource, hint;
     readonly Text[] amounts = new Text[4];
     readonly long[] shownAmounts = new long[4];
-    readonly Image[] highlights = new Image[(int)Control.Seed6 + 1];
-    readonly float[] press = new float[(int)Control.Seed6 + 1];
+    readonly Image[] highlights = new Image[(int)Control.Higher + 1];
+    readonly float[] press = new float[(int)Control.Higher + 1];
     Control hover, leftHover;
     bool stereo, previousMenu, previousSelect, dragging, closing;
     float visibility, switchPosition, sliderPosition;
@@ -53,10 +58,12 @@ public sealed class EnvironmentDebugMenu : MonoBehaviour
     {
         clock = GetComponent<GardenClock>();
         garden = GetComponent<GardenManager>();
+        workHeight = new GardenWorkHeight(gameObject.scene);
     }
 
     void Update()
     {
+        if (!workHeight.Applied && XRSettings.isDeviceActive) workHeight.Apply();
         var device = XRDevices.GetDeviceAtXRNode(XRNode.RightHand);
         var keyboard = Keyboard.current;
         bool menu = Read(device, UnityEngine.XR.CommonUsages.menuButton) ||
@@ -85,9 +92,18 @@ public sealed class EnvironmentDebugMenu : MonoBehaviour
         }
         bool select = stereo ? Read(device, UnityEngine.XR.CommonUsages.primaryButton) :
             Mouse.current != null && Mouse.current.leftButton.isPressed;
-        hover = HandlePointer(rightRay, cursor, select, ref previousSelect, false);
-        leftHover = stereo ? HandlePointer(leftRay, leftCursor,
-            Read(XRDevices.GetDeviceAtXRNode(XRNode.LeftHand), UnityEngine.XR.CommonUsages.primaryButton), ref leftSelect, true) : Control.None;
+        bool leftDown = stereo && Read(XRDevices.GetDeviceAtXRNode(XRNode.LeftHand), UnityEngine.XR.CommonUsages.primaryButton);
+        if (measuring)
+        {
+            CaptureHeight(select, leftDown);
+            previousSelect = select;
+            leftSelect = leftDown;
+        }
+        else
+        {
+            hover = HandlePointer(rightRay, cursor, select, ref previousSelect, false);
+            leftHover = stereo && !measuring ? HandlePointer(leftRay, leftCursor, leftDown, ref leftSelect, true) : Control.None;
+        }
         Refresh(false);
         AnimateControls();
     }
@@ -133,6 +149,7 @@ public sealed class EnvironmentDebugMenu : MonoBehaviour
         if (eye == null) return;
         bool first = openMenu != this;
         stereo = eye.stereoEnabled || XRSettings.isDeviceActive;
+        if (stereo && !workHeight.Applied) workHeight.Apply();
         if (canvas == null) Build();
         canvas.gameObject.SetActive(true);
         canvas.renderMode = stereo ? RenderMode.WorldSpace : RenderMode.ScreenSpaceOverlay;
@@ -167,6 +184,7 @@ public sealed class EnvironmentDebugMenu : MonoBehaviour
 
     void Close()
     {
+        CancelMeasurement();
         closing = true;
         dragging = false;
     }
@@ -174,6 +192,7 @@ public sealed class EnvironmentDebugMenu : MonoBehaviour
     void FinishClose()
     {
         dragging = closing = false;
+        CancelMeasurement();
         if (openMenu == this) { openMenu = null; dismissedFrame = Time.frameCount; }
         if (canvas != null) canvas.gameObject.SetActive(false);
     }
@@ -227,8 +246,27 @@ public sealed class EnvironmentDebugMenu : MonoBehaviour
         }
         switch (control)
         {
-            case Control.OverviewTab: SelectTab(false); break;
-            case Control.SeedTab: SelectTab(true); break;
+            case Control.OverviewTab:
+            case Control.SeedTab:
+            case Control.ComfortTab: SelectTab(control); break;
+            case Control.Sitting:
+            case Control.Standing:
+                if (!CanChangeHeight()) break;
+                workHeight.Select(control == Control.Sitting);
+                ShowHeight("Высоту можно изменить независимо для каждого режима.");
+                break;
+            case Control.Measure:
+                if (!stereo) { ShowHeight("Для замера нужен VR-контроллер. На ПК используй кнопки ниже."); break; }
+                if (!CanChangeHeight()) break;
+                measuring = waitForRelease = true;
+                ShowHeight("Держи руку на уровне почвы. Отпусти кнопку и нажми A или X этой рукой.");
+                break;
+            case Control.Lower:
+            case Control.Higher:
+                if (!CanChangeHeight()) break;
+                workHeight.SetHeight(workHeight.Height + (control == Control.Higher ? .05f : -.05f));
+                ShowHeight("Настройка сохранена.");
+                break;
             case Control.PreviousSeeds: SetSeedPage(seedPageIndex - 1); break;
             case Control.NextSeeds: SetSeedPage(seedPageIndex + 1); break;
             case Control.Follow: clock.SetFollowRealTime(!clock.FollowRealTime); break;
@@ -315,7 +353,7 @@ public sealed class EnvironmentDebugMenu : MonoBehaviour
         for (int i = 1; i < highlights.Length; i++)
         {
             press[i] = Mathf.MoveTowards(press[i], 0f, Time.unscaledDeltaTime * 3.8f);
-            bool selectedTab = i == (int)(viewingSeeds ? Control.SeedTab : Control.OverviewTab);
+            bool selectedTab = i == (int)currentTab || i == (int)(workHeight.Seated ? Control.Sitting : Control.Standing);
             float alpha = (selectedTab ? .23f : 0f) + (i == (int)hover || i == (int)leftHover ? .14f : 0f) + .27f * press[i];
             var layer = highlights[i];
             layer.color = GardenUi.Alpha(GardenUi.Mint, Mathf.Lerp(layer.color.a, alpha, blend));
@@ -349,11 +387,10 @@ public sealed class EnvironmentDebugMenu : MonoBehaviour
 
         var crest = GardenUi.Picture(board, "Эмблема", 28, 22, 52, 52, Art.Pill, GardenUi.Alpha(GardenUi.Mint, .16f));
         GardenUi.Picture(crest.transform, "Теплица", 9, 9, 34, 34, Art.Greenhouse, GardenUi.Mint);
-        GardenUi.Label(board, "Заголовок", 94, 20, 266, 55, "Отладка", 37, GardenUi.Ink, bold:true);
-        var gardenTab = Button(board, Control.OverviewTab, 388, 24, 199, 48);
-        GardenUi.Label(gardenTab, "Вкладка", 0, 0, 199, 48, "Окружение", 21, GardenUi.Ink, TextAnchor.MiddleCenter, true);
-        var seedsTab = Button(board, Control.SeedTab, 594, 24, 183, 48);
-        GardenUi.Label(seedsTab, "Вкладка", 0, 0, 183, 48, "Семена", 21, GardenUi.Ink, TextAnchor.MiddleCenter, true);
+        GardenUi.Label(board, "Заголовок", 94, 20, 224, 55, "Настройки", 34, GardenUi.Ink, bold:true);
+        LabeledButton(board, Control.OverviewTab, 311, 24, 172, 48, "Окружение");
+        LabeledButton(board, Control.SeedTab, 492, 24, 133, 48, "Семена");
+        LabeledButton(board, Control.ComfortTab, 634, 24, 158, 48, "Высота");
         var close = Button(board, Control.Close, 810, 22, 50, 50);
         GardenUi.Picture(close, "Крестик", 11, 11, 28, 28, Art.Close, GardenUi.Ink);
 
@@ -404,9 +441,10 @@ public sealed class EnvironmentDebugMenu : MonoBehaviour
         GardenUi.Picture(reset, "Сброс", 13, 9, 26, 26, Art.Reset, GardenUi.Mint);
         GardenUi.Label(reset, "Команда", 47, 1, 92, 42, "Сбросить", 18, GardenUi.Ink);
         BuildSeeds();
+        BuildComfort();
         cursor = MakeCursor("Правая рука", GardenUi.Ink);
         leftCursor = MakeCursor("Левая рука", GardenUi.Mint);
-        SelectTab(false);
+        SelectTab(Control.OverviewTab);
     }
 
     RectTransform MakeCursor(string name, Color tint)
@@ -418,14 +456,77 @@ public sealed class EnvironmentDebugMenu : MonoBehaviour
         return dot;
     }
 
-    void SelectTab(bool seeds)
+    void SelectTab(Control tab)
     {
         if (dragging) SetNormalizedTime(pointerTimeTarget);
         dragging = false;
-        viewingSeeds = seeds;
-        overview.gameObject.SetActive(!seeds);
-        seedPage.gameObject.SetActive(seeds);
-        if (seeds) SetSeedPage(seedPageIndex);
+        currentTab = tab;
+        overview.gameObject.SetActive(tab == Control.OverviewTab);
+        seedPage.gameObject.SetActive(tab == Control.SeedTab);
+        comfortPage.gameObject.SetActive(tab == Control.ComfortTab);
+        if (tab == Control.SeedTab) SetSeedPage(seedPageIndex);
+        if (tab == Control.ComfortTab) ShowHeight("Выбери положение, затем задай удобную высоту почвы.");
+    }
+
+    void BuildComfort()
+    {
+        comfortPage = GardenUi.Picture(board, "Высота", 28, 90, 832, 396, Art.Tile, Color.white).rectTransform;
+        GardenUi.Label(comfortPage, "Заголовок", 22, 12, 760, 44, "Положение игрока", 29, GardenUi.Ink, bold:true);
+        LabeledButton(comfortPage, Control.Sitting, 22, 69, 235, 62, "Сидя");
+        LabeledButton(comfortPage, Control.Standing, 269, 69, 235, 62, "Стоя");
+        heightValue = GardenUi.Label(comfortPage, "Высота почвы", 22, 144, 788, 41, "", 25, GardenUi.Ink, bold:true);
+        LabeledButton(comfortPage, Control.Measure, 22, 202, 384, 58, "Калибровать по руке");
+        LabeledButton(comfortPage, Control.Lower, 420, 202, 183, 58, "Ниже на 5 см");
+        LabeledButton(comfortPage, Control.Higher, 617, 202, 191, 58, "Выше на 5 см");
+        heightMessage = GardenUi.Label(comfortPage, "Подсказка", 22, 278, 784, 92, "", 22, GardenUi.Secondary);
+    }
+
+    void LabeledButton(Transform parent, Control control, int x, int y, int w, int h, string label)
+    {
+        var rect = Button(parent, control, x, y, w, h);
+        GardenUi.Label(rect, "Подпись", 0, 0, w, h, label, 21, GardenUi.Ink, TextAnchor.MiddleCenter, true);
+    }
+
+    void ShowHeight(string message)
+    {
+        heightValue.text = (workHeight.Seated ? "Сидя" : "Стоя") + "   ·   Высота почвы " +
+            Mathf.RoundToInt(workHeight.Height * 100f) + " см";
+        heightMessage.text = message;
+    }
+
+    bool CanChangeHeight()
+    {
+        foreach (var item in FindObjectsByType<UnityEngine.XR.Interaction.Toolkit.Interactables.XRGrabInteractable>(FindObjectsInactive.Exclude))
+            if (item.isSelected) { ShowHeight("Положи предмет из руки и повтори настройку."); return false; }
+        return true;
+    }
+
+    void CaptureHeight(bool rightDown, bool leftDown)
+    {
+        if (waitForRelease)
+        {
+            waitForRelease = rightDown || leftDown;
+            return;
+        }
+        if (!rightDown && !leftDown) return;
+        var hand = rightDown ? XRNode.RightHand : XRNode.LeftHand;
+        if (!GardenWorkHeight.TryMeasure(eye, hand, out float metres))
+        {
+            ShowHeight("Шлем должен видеть контроллер на высоте от 45 до 125 см. Отпусти кнопку и повтори.");
+            waitForRelease = true;
+            return;
+        }
+        measuring = false;
+        if (!CanChangeHeight()) return;
+        workHeight.SetHeight(metres);
+        ShowHeight("Калибровка сохранена.");
+    }
+
+    void CancelMeasurement()
+    {
+        if (!measuring) return;
+        measuring = false;
+        ShowHeight("Калибровка отменена.");
     }
 
     void BuildSeeds()

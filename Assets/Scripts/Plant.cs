@@ -67,6 +67,7 @@ public class Plant : MonoBehaviour
     public void RecordPick(int slot)
     {
         if (!CanPick(slot) || !_picked.Add(slot)) return;
+        _model?.HideGourdStalk(slot);
         GardenManager.Instance?.RecordHarvest(1);
         if (Yield().Fruits == 0)
         {
@@ -409,6 +410,20 @@ public class Plant : MonoBehaviour
     {
         if (Crop == null || _visual == null || _model != null) return;
         if (Crop.Name == "Помидор") MaxSize = 0.6f;
+        if (Crop.GourdAsset != null)
+        {
+            var bed = GetComponentInParent<PlantBed>();
+            if (bed != null)
+            {
+                var slot = bed.transform.InverseTransformPoint(transform.position);
+                slot.x = Mathf.Clamp(slot.x, -.32f, .32f);
+                _visual.position = bed.transform.TransformPoint(slot);
+            }
+            var capsule = GetComponent<CapsuleCollider>();
+            capsule.center = _visual.localPosition + Vector3.up * .15f;
+            capsule.height = .30f;
+            capsule.radius = .15f;
+        }
         _model = CropModel.Build(_visual, Crop);
     }
 
@@ -418,14 +433,14 @@ public class Plant : MonoBehaviour
 
         float growth = Level / (float)MaxLevel;
         // These staged assets are authored at their final physical size for each level.
-        float scale = Crop.Name == "Редис" || Crop.Name == "Малина" ? 1f : Mathf.Lerp(0.3f, MaxSize, growth);
+        float scale = Crop.Name == "Редис" || Crop.Name == "Малина" || Crop.GourdAsset != null ? 1f : Mathf.Lerp(0.3f, MaxSize, growth);
         _visual.localScale = new Vector3(scale, scale, scale);
 
         if (_model != null)
         {
             float health = Mathf.Clamp01(Water * 2f) * 0.5f + growth * 0.5f;
             if (HarvestFinished || _model.HandHarvestReady) return;
-            bool usesYieldModel = Crop.Name == "Помидор" || Crop.Name == "Малина" || Crop.PulledByTops;
+            bool usesYieldModel = Crop.Name == "Помидор" || Crop.Name == "Малина" || Crop.PulledByTops || Crop.GourdAsset != null;
             _model.Apply(CurrentStage, health, usesYieldModel ? Stats.FruitCount(Crop) : int.MaxValue);
             if (Crop.Name == "Малина") _model.PrepareCaneTie(this);
             _model.UpdatePruning(this, NeedsPruning, _prunedParts);

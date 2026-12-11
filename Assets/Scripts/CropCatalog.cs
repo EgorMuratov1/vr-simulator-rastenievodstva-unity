@@ -23,6 +23,7 @@ public sealed class CropInfo
         FruitBase = fruitBase;
     }
 
+    public string GourdAsset => Name == "Арбуз" ? "Watermelon" : Name == "Дыня" ? "Melon" : null;
     public bool PulledByTops => Name == "Морковь" || Name == "Редис";
     public float SecondsPerLevel => CropCatalog.SecondsPerLevel(Tier);
 }

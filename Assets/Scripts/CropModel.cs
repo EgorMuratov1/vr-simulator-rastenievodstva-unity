@@ -92,6 +92,7 @@ public class CropModel : MonoBehaviour
     bool _raspberry;
     RaspberryCaneTie _caneTie;
     bool _tomato;
+    string _gourd;
     bool _carrot;
     bool _radish;
     Transform _pruningBase;
@@ -129,6 +130,12 @@ public class CropModel : MonoBehaviour
 
         _fruitRipe = FruitMaterial(crop.Name);
 
+        _gourd = crop.GourdAsset;
+        if (_gourd != null)
+        {
+            Height = .03f;
+            return;
+        }
         switch (crop.Name)
         {
             case "Редис":
@@ -142,7 +149,7 @@ public class CropModel : MonoBehaviour
             case "Помидор":
                 Height = 1.02f;
                 _tomato = true;
-                ApplyTomatoStage(Plant.Stage.Seed, crop.FruitBase);
+                ApplyVineFruitStage(Plant.Stage.Seed, crop.FruitBase);
                 break;
             case "Малина":
                 _raspberry = true;
@@ -169,9 +176,15 @@ public class CropModel : MonoBehaviour
             ApplyRaspberryStage(stage, fruitCount == int.MaxValue ? 4 : fruitCount, health);
             return;
         }
-        if (_tomato)
+        if (_tomato || _gourd != null)
         {
-            ApplyTomatoStage(stage, fruitCount == int.MaxValue ? 4 : fruitCount);
+            int defaultYield = _tomato ? 4 : 1;
+            ApplyVineFruitStage(stage, fruitCount == int.MaxValue ? defaultYield : fruitCount);
+            if (_gourd != null && Mathf.Abs(health - _lastHealth) > .025f)
+            {
+                _lastHealth = health;
+                Tint(.74f + .26f * health);
+            }
             return;
         }
         if (_carrot || _radish)
@@ -334,12 +347,20 @@ public class CropModel : MonoBehaviour
                 anchor.x = i == 0 ? .039f : i == 1 ? .018f : .010f;
                 anchor.z = i == 0 ? .021f : i == 1 ? .020f : -.024f;
             }
+            if (_gourd != null)
+            {
+                var node = i == 0 ? new Vector3(.11f,.022f,.12f) : i == 1
+                    ? new Vector3(-.02f,.020f,.10f) : new Vector3(-.16f,.018f,.036f);
+                if (_gourd == "Melon") node.x = -node.x;
+                anchor = node * (_stage == Plant.Stage.Bush ? .52f : _stage == Plant.Stage.Bloom ? .76f : .91f);
+            }
             float yaw = i == 0 ? -64f : i == 1 ? 70f : 8f;
             var side = Quaternion.Euler(0f, yaw, 0f) * Vector3.back;
             var axis = (side + Vector3.up * (i == 2 ? .85f : .26f)).normalized;
             var joint = new GameObject("Место среза").transform;
             joint.SetParent(_pruningBase, false);
             joint.localPosition = anchor;
+            if (_gourd != null) joint.localScale = Vector3.one * .52f;
             joint.localRotation = Quaternion.FromToRotation(Vector3.up, axis);
             const float stub = .105f;
             Part(joint, "Основание", PrimitiveType.Cylinder, Vector3.up * (stub * .5f),
@@ -449,7 +470,7 @@ public class CropModel : MonoBehaviour
             _caneTie = RaspberryCaneTie.Attach(plant, _stageObject.transform);
     }
 
-    void ApplyTomatoStage(Plant.Stage stage, int count)
+    void ApplyVineFruitStage(Plant.Stage stage, int count)
     {
         if (_stageObject == null || stage != _stage)
         {
@@ -460,7 +481,16 @@ public class CropModel : MonoBehaviour
             }
             _fruits.Clear();
             _stage = stage;
-            _stageObject = Instantiate(Resources.Load<GameObject>("TomatoStages/" + stage), transform, false);
+            string asset = _tomato ? "TomatoStages/" + stage : "GourdStages/Prefabs/" + _gourd + "_" + stage;
+            _stageObject = Instantiate(Resources.Load<GameObject>(asset), transform, false);
+            if (_gourd != null)
+            {
+                var foliage = _stageObject.transform.Find("Foliage");
+                Height = foliage.GetComponent<MeshFilter>().sharedMesh.bounds.max.y;
+                _leaves.Clear();
+                _leaves.Add(new LeafRef { Renderer = foliage.GetComponent<Renderer>(), Base = Color.white });
+                _lastHealth = -1f;
+            }
             for (int i = 1; i <= 6; i++)
             {
                 var fruit = _stageObject.transform.Find("Fruit" + i);
@@ -474,8 +504,15 @@ public class CropModel : MonoBehaviour
         for (int i = 0; i < _fruits.Count; i++)
         {
             _fruits[i].Root.gameObject.SetActive(i < count);
-            _stageObject.transform.Find("Pedicel" + (i + 1)).gameObject.SetActive(i < count);
+            string stalk = _tomato ? "Pedicel" : "Stalk";
+            _stageObject.transform.Find(stalk + (i + 1)).gameObject.SetActive(i < count);
         }
+    }
+
+    public void HideGourdStalk(int slot)
+    {
+        if (_gourd != null && _stageObject != null)
+            _stageObject.transform.Find("Stalk" + (slot + 1))?.gameObject.SetActive(false);
     }
 
     public void PrepareHandHarvest(Plant plant, int count)
@@ -486,7 +523,11 @@ public class CropModel : MonoBehaviour
 
         for (int slot = 0; slot < count; slot++)
         {
-            if (!plant.CanPick(slot)) continue;
+            if (!plant.CanPick(slot))
+            {
+                HideGourdStalk(slot);
+                continue;
+            }
             Transform source = _fruits[slot % sockets].Root;
             Vector3 position = source.position;
             if (count > sockets)

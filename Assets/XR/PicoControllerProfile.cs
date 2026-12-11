@@ -11,9 +11,9 @@ using UnityEngine.XR.OpenXR.Features.Interactions;
 #if UNITY_EDITOR
 [UnityEditor.XR.OpenXR.Features.OpenXRFeature(
     UiName = "PICO Controllers",
-    BuildTargetGroups = new[] { UnityEditor.BuildTargetGroup.Standalone },
+    BuildTargetGroups = new[] { UnityEditor.BuildTargetGroup.Standalone, UnityEditor.BuildTargetGroup.Android },
     Company = "Greenhouse",
-    Desc = "PICO Neo3, PICO 4 and PICO 4 Ultra controller bindings for PC OpenXR runtimes.",
+    Desc = "PICO Neo3, PICO 4 and PICO 4 Ultra controller bindings for OpenXR runtimes.",
     OpenxrExtensionStrings = "XR_BD_controller_interaction XR_BD_ultra_controller_interaction",
     Version = "1.0.0",
     Category = UnityEditor.XR.OpenXR.Features.FeatureCategory.Interaction,

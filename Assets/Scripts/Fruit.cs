@@ -23,8 +23,19 @@ public class Fruit : MonoBehaviour
 
     static Mesh RaspberryHull => Resources.Load<Mesh>("RaspberryStages/Meshes/HarvestHull");
 
+    static GameObject GourdFruit(CropInfo crop)
+    {
+        var ripe = Resources.Load<GameObject>("GourdStages/Prefabs/" + crop.GourdAsset + "_Ripe");
+        return ripe.transform.Find("Fruit1").gameObject;
+    }
+
     static Mesh ContactMesh(CropInfo crop, GameObject visual)
     {
+        if (crop.GourdAsset != null)
+        {
+            var mesh = visual.GetComponent<MeshFilter>().sharedMesh;
+            return Resources.Load<Mesh>("GourdStages/Hulls/" + crop.GourdAsset + "_" + mesh.name);
+        }
         switch (crop.Name)
         {
             case "Малина": return RaspberryHull;
@@ -48,6 +59,7 @@ public class Fruit : MonoBehaviour
 
     public static Vector3 SizeFor(CropInfo crop)
     {
+        if (crop.GourdAsset != null) return ContactMesh(crop, GourdFruit(crop)).bounds.size;
         if (crop.Name == "Малина") return RaspberryHull.bounds.size;
         if (crop.Name == "Редис") return RadishHull.bounds.size;
         if (crop.Name == "Морковь")
@@ -85,7 +97,9 @@ public class Fruit : MonoBehaviour
     public static GameObject CreateVisual(CropInfo crop, Transform parent, Vector3 size)
     {
         GameObject body;
-        if (crop.Name == "Малина")
+        if (crop.GourdAsset != null)
+            body = Instantiate(GourdFruit(crop));
+        else if (crop.Name == "Малина")
             body = Instantiate(Resources.Load<GameObject>("RaspberryStages/Harvest"));
         else if (crop.Name == "Редис")
             body = Instantiate(Resources.Load<GameObject>("RadishStages/Ripe"));
